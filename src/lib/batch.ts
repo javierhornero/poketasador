@@ -5,10 +5,12 @@
 // useBatch(), basado en useSyncExternalStore: React vuelve a pintar todos los
 // que lo usan cada vez que cambia.
 import { useSyncExternalStore } from 'react';
-import { getBatch, saveBatch } from './db';
+import { getBatch, moveBatchToHistory, saveBatch, saveBatchPercent, type SavedBatch } from './db';
 import { itemPrice, type ScannedCard } from './scan';
 
 let items: ScannedCard[] | undefined; // undefined = aún no se ha leído de IndexedDB
+/** Porcentaje elegido en el resumen; null = aún no se ha elegido (se usa el inicial). */
+let percent: number | null = null;
 let loading: Promise<void> | undefined;
 const listeners = new Set<() => void>();
 // Las escrituras se encadenan para que nunca se guarde una versión vieja encima de una nueva.
@@ -20,18 +22,22 @@ function emit() {
 
 function load(): Promise<void> {
   loading ??= getBatch().then((saved) => {
-    items ??= saved;
+    if (items === undefined) {
+      items = saved.items;
+      percent = saved.percent;
+    }
     emit();
   });
   return loading;
 }
 
-async function commit(update: (current: ScannedCard[]) => ScannedCard[]): Promise<void> {
+async function commit(update: (current: ScannedCard[]) => ScannedCard[], nextPercent = percent): Promise<void> {
   await load();
   items = update(items!);
+  percent = nextPercent;
   emit();
-  const snapshot = items;
-  saving = saving.then(() => saveBatch(snapshot));
+  const [snapshot, snapshotPercent] = [items, percent];
+  saving = saving.then(() => saveBatch(snapshot, snapshotPercent));
   await saving;
 }
 
@@ -44,6 +50,19 @@ function subscribe(listener: () => void) {
 /** Cartas del lote en curso; undefined mientras se lee de IndexedDB. */
 export function useBatch(): ScannedCard[] | undefined {
   return useSyncExternalStore(subscribe, () => items);
+}
+
+/** Porcentaje elegido en el resumen del lote en curso (null si aún no se ha tocado). */
+export function useBatchPercent(): number | null {
+  return useSyncExternalStore(subscribe, () => percent);
+}
+
+export async function setBatchPercent(value: number): Promise<void> {
+  await load();
+  percent = value;
+  emit();
+  saving = saving.then(() => saveBatchPercent(value));
+  await saving;
 }
 
 export function addToBatch(item: ScannedCard): Promise<void> {
@@ -72,7 +91,34 @@ export function restoreToBatch(item: ScannedCard, index: number): Promise<void> 
 }
 
 export function clearBatch(): Promise<void> {
-  return commit(() => []);
+  return commit(() => [], null);
+}
+
+/** Cantidad a pagar: total × porcentaje, redondeada a euros. */
+export function amountToPay(total: number, pct: number): number {
+  return Math.round((total * pct) / 100);
+}
+
+/** Guarda el lote en curso en el historial y empieza uno nuevo vacío. Devuelve el id guardado. */
+export async function saveBatchToHistory(pct: number): Promise<string> {
+  await load();
+  await saving; // que no quede ninguna escritura pendiente del lote
+  const list = items!;
+  const totals = batchTotals(list);
+  const entry: SavedBatch = {
+    id: crypto.randomUUID(),
+    savedAt: new Date().toISOString(),
+    items: list,
+    total: totals.total,
+    withoutPrice: totals.withoutPrice,
+    percent: pct,
+    amount: amountToPay(totals.total, pct),
+  };
+  await moveBatchToHistory(entry);
+  items = [];
+  percent = null;
+  emit();
+  return entry.id;
 }
 
 export interface BatchTotals {

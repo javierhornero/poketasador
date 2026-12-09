@@ -73,7 +73,6 @@ export default function ListScreen() {
 
           <div className="button-row">
             <Link to={scanLink('lote')} className="secondary-button">Seguir escaneando</Link>
-            {/* El resumen final con la barra de porcentaje llega en la fase 5. */}
             {items.length ? (
               <Link to="/resumen" className="primary-button">Finalizar</Link>
             ) : (

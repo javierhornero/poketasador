@@ -511,3 +511,53 @@ a { color: inherit; }
 /* En lote hay una barra más arriba: cámara algo más baja para que el disparador quepa sin desplazar. */
 .scan-screen.lote { gap: 14px; }
 .scan-screen.lote .camera-view { height: min(54dvh, 520px); }
+
+/* ---------- Resumen final ---------- */
+.summary-box { display: grid; justify-items: center; gap: 6px; padding: 18px; border-radius: var(--radius); background: var(--surface); text-align: center; }
+.summary-market { font-size: 1.8rem; }
+.summary-note { font-size: 0.85rem; }
+.summary-amount { font-size: 3rem; line-height: 1.1; color: var(--ok); }
+
+.percent-slider { display: grid; gap: 10px; width: 100%; margin-bottom: 8px; }
+.percent-slider-head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; }
+.percent-slider-head strong { font-size: 1.6rem; color: var(--primary); }
+.percent-slider input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--primary) var(--fill), var(--surface-2) var(--fill));
+  margin: 12px 0;
+}
+.percent-slider input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--text);
+  border: 4px solid var(--primary);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.4);
+}
+.percent-slider input[type='range']::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--text);
+  border: 4px solid var(--primary);
+}
+
+/* ---------- Historial ---------- */
+.history-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.history-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: var(--surface);
+  text-decoration: none;
+}
+.history-date { font-weight: 700; }
+.history-row .muted { grid-column: 1; font-size: 0.85rem; }
+.history-amount { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 1.3rem; color: var(--ok); }

@@ -1,8 +1,6 @@
 import { useState } from 'react';
 import { checkForUpdate } from '../lib/appUpdate';
-
-/** Fecha y hora de compilación, legible. */
-const BUILD_DATE = new Date(__BUILD_DATE__).toLocaleString('es-ES', { dateStyle: 'medium', timeStyle: 'short' });
+import { formatDateTime } from '../lib/format';
 
 type Status = 'idle' | 'checking' | 'updating' | 'latest' | 'unsupported' | 'error';
 
@@ -28,7 +26,7 @@ export default function AppUpdateSection() {
   return (
     <section className="settings-section">
       <h2>Aplicación</h2>
-      <p className="muted">Versión del {BUILD_DATE}</p>
+      <p className="muted">Versión del {formatDateTime(__BUILD_DATE__)}</p>
       <button
         type="button"
         className="primary-button wide"

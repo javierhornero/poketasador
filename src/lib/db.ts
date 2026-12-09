@@ -21,16 +21,37 @@ export interface Settings {
   deepseekKey: string;
   /** Dominio de eBay para las búsquedas de vendidos. */
   ebayDomain: 'ebay.com' | 'ebay.es';
+  /** Porcentaje con el que empieza la barra del resumen (0–100). */
+  initialPercent: number;
+}
+
+/** Un lote guardado en el historial. Los precios son los del día en que se escaneó. */
+export interface SavedBatch {
+  id: string;
+  savedAt: string;
+  items: ScannedCard[];
+  /** Valor de mercado: suma de los precios que había. */
+  total: number;
+  /** Cartas que no sumaban por no tener precio. */
+  withoutPrice: number;
+  percent: number;
+  /** Cantidad a pagar: total × porcentaje, redondeada a euros. */
+  amount: number;
 }
 
 interface PokeTasadorDB extends DBSchema {
   settings: { key: keyof Settings; value: Settings[keyof Settings] };
-  /** Lote en curso (una sola entrada, 'current'): se guarda con cada cambio. */
-  batch: { key: 'current'; value: ScannedCard[] };
+  /**
+   * Lote en curso, guardado con cada cambio: 'current' son las cartas y
+   * 'percent' el porcentaje elegido en el resumen (si ya se ha abierto).
+   */
+  batch: { key: 'current' | 'percent'; value: ScannedCard[] | number };
+  /** Lotes guardados, con índice por fecha para listarlos en orden. */
+  history: { key: string; value: SavedBatch; indexes: { savedAt: string } };
 }
 
 const DB_NAME = 'poketasador';
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 let dbPromise: Promise<IDBPDatabase<PokeTasadorDB>> | undefined;
 
@@ -39,6 +60,7 @@ function db(): Promise<IDBPDatabase<PokeTasadorDB>> {
     upgrade(database, oldVersion) {
       if (oldVersion < 1) database.createObjectStore('settings');
       if (oldVersion < 2) database.createObjectStore('batch');
+      if (oldVersion < 3) database.createObjectStore('history', { keyPath: 'id' }).createIndex('savedAt', 'savedAt');
     },
     // Si otra pestaña con una versión más nueva de la app necesita actualizar la
     // base de datos, se cierra la conexión de esta para no bloquearla.
@@ -74,11 +96,53 @@ async function requestPersistentStorage(): Promise<void> {
   }
 }
 
-export async function getBatch(): Promise<ScannedCard[]> {
-  return (await (await db()).get('batch', 'current')) ?? [];
+export async function getBatch(): Promise<{ items: ScannedCard[]; percent: number | null }> {
+  const database = await db();
+  const [items, percent] = await Promise.all([database.get('batch', 'current'), database.get('batch', 'percent')]);
+  return {
+    items: Array.isArray(items) ? items : [],
+    percent: typeof percent === 'number' ? percent : null,
+  };
 }
 
-export async function saveBatch(items: ScannedCard[]): Promise<void> {
-  await (await db()).put('batch', items, 'current');
+export async function saveBatch(items: ScannedCard[], percent: number | null): Promise<void> {
+  const tx = (await db()).transaction('batch', 'readwrite');
+  await Promise.all([
+    tx.store.put(items, 'current'),
+    percent === null ? tx.store.delete('percent') : tx.store.put(percent, 'percent'),
+    tx.done,
+  ]);
   await requestPersistentStorage();
+}
+
+/** Solo el porcentaje (al mover la barra no hace falta reescribir todas las cartas). */
+export async function saveBatchPercent(percent: number): Promise<void> {
+  await (await db()).put('batch', percent, 'percent');
+}
+
+/**
+ * Guarda el lote en el historial y vacía el lote en curso, en una sola
+ * transacción: o pasan las dos cosas o ninguna (nunca se pierde ni se duplica).
+ */
+export async function moveBatchToHistory(entry: SavedBatch): Promise<void> {
+  const tx = (await db()).transaction(['history', 'batch'], 'readwrite');
+  await Promise.all([
+    tx.objectStore('history').add(entry),
+    tx.objectStore('batch').clear(),
+    tx.done,
+  ]);
+  await requestPersistentStorage();
+}
+
+/** Lotes guardados, del más reciente al más antiguo. */
+export async function listHistory(): Promise<SavedBatch[]> {
+  return (await (await db()).getAllFromIndex('history', 'savedAt')).reverse();
+}
+
+export async function getSavedBatch(id: string): Promise<SavedBatch | undefined> {
+  return (await db()).get('history', id);
+}
+
+export async function deleteSavedBatch(id: string): Promise<void> {
+  await (await db()).delete('history', id);
 }

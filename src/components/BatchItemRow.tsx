@@ -9,7 +9,7 @@ import LinkButtons from './LinkButtons';
 interface Props {
   item: ScannedCard;
   ebayDomain: EbayDomain;
-  /** Sin acciones de editar/quitar (lotes del historial, fase 5). */
+  /** Sin esta función no hay editar ni quitar (lotes del historial, solo lectura). */
   onRemove?: (uid: string) => void;
 }
 

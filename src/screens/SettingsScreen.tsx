@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import ApiKeyForm from '../components/ApiKeyForm';
 import AppUpdateSection from '../components/AppUpdateSection';
 import EbayDomainSection from '../components/EbayDomainSection';
+import InitialPercentSection from '../components/InitialPercentSection';
 import TopBar from '../components/TopBar';
 import { deleteSetting, getSetting, setSetting } from '../lib/db';
 import { loadProvider } from '../lib/providerSettings';
 import { PROVIDERS, type Provider } from '../lib/recognize';
 
-// Ajustes: reconocimiento, eBay y actualización de la app. El porcentaje
-// inicial de la barra llega en la fase 5.
+// Ajustes: reconocimiento, eBay, porcentaje inicial y actualización de la app.
+// Todo se guarda en IndexedDB, en el propio móvil.
 export default function SettingsScreen() {
   const [provider, setProvider] = useState<Provider>();
 
@@ -51,6 +52,7 @@ export default function SettingsScreen() {
       </section>
 
       <EbayDomainSection />
+      <InitialPercentSection />
       <AppUpdateSection />
     </main>
   );
