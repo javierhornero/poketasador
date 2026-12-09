@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { CardHeader, PriceBox, VariantPicker } from '../components/CardParts';
+import SimilarCards from '../components/SimilarCards';
 import TopBar from '../components/TopBar';
 import { useCard } from '../components/useCard';
-import { CONDITIONS, isScanMode, parseEuros, type Condition, type ScanMode, type ScannedCard } from '../lib/scan';
+import { cardLink, CONDITIONS, isScanMode, parseEuros, type Condition, type ScanMode, type ScannedCard } from '../lib/scan';
 import { defaultVariant, LANGS, type CardDetail, type Lang, type VariantId } from '../lib/tcgdex';
 
 // Confirmar la carta escaneada: versión, estado, idioma y si está gradeada.
@@ -55,6 +56,7 @@ function ConfirmForm({ card, modo }: { card: CardDetail; modo: ScanMode }) {
     <article className="card-detail">
       <CardHeader card={card} />
       <VariantPicker card={card} value={variant} onChange={setVariant} />
+      <SimilarCards card={card} linkTo={(c) => cardLink(c, modo)} />
       <PriceBox card={card} main={prices?.trend ?? null} />
 
       <section className="confirm-fields">
