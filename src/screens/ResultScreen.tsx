@@ -1,6 +1,8 @@
 import { Link, Navigate, useLocation } from 'react-router';
 import { CardHeader, PriceBox } from '../components/CardParts';
+import LinkButtons from '../components/LinkButtons';
 import TopBar from '../components/TopBar';
+import { useEbayDomain } from '../components/useEbayDomain';
 import { formatDate } from '../lib/format';
 import { itemPrice, type ScannedCard } from '../lib/scan';
 import { LANGS } from '../lib/tcgdex';
@@ -9,6 +11,7 @@ import { LANGS } from '../lib/tcgdex';
 // en la URL): si se recarga la página sin él, se vuelve al inicio.
 export default function ResultScreen() {
   const item = (useLocation().state as { item?: ScannedCard } | null)?.item;
+  const ebayDomain = useEbayDomain();
   if (!item) return <Navigate to="/" replace />;
 
   const { card } = item;
@@ -28,6 +31,7 @@ export default function ResultScreen() {
           card={card}
           label={item.graded ? 'Precio (a mano)' : 'Precio orientativo'}
           main={price}
+          cmButton={false}
           range={item.graded ? undefined : (variant?.prices ?? null)}
           note={
             item.graded
@@ -35,6 +39,7 @@ export default function ResultScreen() {
               : `Tendencia de Cardmarket${card.pricesUpdated ? `, actualizada el ${formatDate(card.pricesUpdated)}` : ''}. Es el mismo precio para cualquier estado e idioma.`
           }
         />
+        <LinkButtons card={card} graded={item.graded} ebayDomain={ebayDomain} />
         <div className="button-row">
           <Link to="/escanear?modo=carta" replace className="primary-button">Escanear otra</Link>
           <Link to="/" className="secondary-button">Inicio</Link>

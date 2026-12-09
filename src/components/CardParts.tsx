@@ -50,24 +50,28 @@ interface PriceBoxProps {
   /** Precios de Cardmarket para el rango (mínimo, media 30 días). Si se omite, no se muestra. */
   range?: PriceLine | null;
   note?: string;
+  /** Botón de Cardmarket en la cabecera (se quita donde ya hay fila de enlaces). */
+  cmButton?: boolean;
 }
 
-export function PriceBox({ card, main, label = 'Precio orientativo', range, note }: PriceBoxProps) {
+export function PriceBox({ card, main, label = 'Precio orientativo', range, note, cmButton = true }: PriceBoxProps) {
   return (
     <section className="price-box" aria-label="Precio">
       <div className="price-head">
         <span className="price-label">{label}</span>
         {/* target="_blank": se abre fuera de la app (en el iPhone, en Safari).
             rel="noopener noreferrer": la página abierta no puede tocar la nuestra. */}
-        <a
-          className="cm-button"
-          href={cardmarketUrl(card)}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={card.cardmarketId ? 'Ver la carta en Cardmarket' : 'Buscar la carta en Cardmarket'}
-        >
-          CM ↗
-        </a>
+        {cmButton && (
+          <a
+            className="cm-button"
+            href={cardmarketUrl(card)}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={card.cardmarketId ? 'Ver la carta en Cardmarket' : 'Buscar la carta en Cardmarket'}
+          >
+            CM ↗
+          </a>
+        )}
       </div>
       <span className={`price-main ${main ? '' : 'no-price'}`}>{main ? formatEuro(main) : 'Sin precio'}</span>
       {range !== undefined && (

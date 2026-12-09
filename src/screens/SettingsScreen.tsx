@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import ApiKeyForm from '../components/ApiKeyForm';
 import AppUpdateSection from '../components/AppUpdateSection';
+import EbayDomainSection from '../components/EbayDomainSection';
 import TopBar from '../components/TopBar';
 import { deleteSetting, getSetting, setSetting } from '../lib/db';
 import { loadProvider } from '../lib/providerSettings';
 import { PROVIDERS, type Provider } from '../lib/recognize';
 
-// Ajustes. De momento el reconocimiento; el dominio de eBay y el porcentaje
-// inicial llegan en la fase 5.
+// Ajustes: reconocimiento, eBay y actualización de la app. El porcentaje
+// inicial de la barra llega en la fase 5.
 export default function SettingsScreen() {
   const [provider, setProvider] = useState<Provider>();
 
@@ -49,6 +50,7 @@ export default function SettingsScreen() {
         )}
       </section>
 
+      <EbayDomainSection />
       <AppUpdateSection />
     </main>
   );

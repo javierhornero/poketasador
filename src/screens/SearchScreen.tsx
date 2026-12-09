@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import CardImage from '../components/CardImage';
 import TopBar from '../components/TopBar';
-import { cardLink, isScanMode } from '../lib/scan';
+import { cardLink, scanBackLink, scanContextFrom, scanParams } from '../lib/scan';
 import { loadPokemonNames, suggestNames, type NameIndex } from '../lib/pokemonNames';
 import { isLang, LANGS, peekSearch, searchCards, type CardSummary, type Lang } from '../lib/tcgdex';
 
@@ -28,10 +28,10 @@ export default function SearchScreen() {
   const langParam = params.get('lang');
   const lang: Lang = isLang(langParam) ? langParam : 'en';
   const key = `${lang}|${query}`;
-  // Si se llega desde el escaneo (?modo=carta), elegir una carta lleva a confirmarla.
-  const modoParam = params.get('modo');
-  const modo = isScanMode(modoParam) ? modoParam : undefined;
-  const extra: Record<string, string> = modo ? { modo } : {};
+  // Si se llega desde el escaneo (?modo=…), elegir una carta lleva a confirmarla;
+  // el contexto del escaneo se conserva en la URL al cambiar la búsqueda.
+  const scan = scanContextFrom(params);
+  const extra: Record<string, string> = scan ? scanParams(scan) : {};
 
   const [text, setText] = useState(query);
   const [loaded, setLoaded] = useState<Loaded>();
@@ -107,7 +107,7 @@ export default function SearchScreen() {
 
   return (
     <main className="screen">
-      <TopBar title="Buscar carta" />
+      <TopBar title="Buscar carta" backTo={scan && scanBackLink(scan)} />
 
       <div className="segmented" role="radiogroup" aria-label="Idioma de la carta">
         {LANGS.map((l) => (
@@ -176,7 +176,7 @@ export default function SearchScreen() {
           <ul className="result-list">
             {results.map((card) => (
               <li key={card.id}>
-                <Link to={cardLink(card, modo)} className="result-row">
+                <Link to={cardLink(card, scan)} replace={!!scan} className="result-row">
                   <CardImage key={card.image} image={card.image} quality="low" name={card.name} number={card.printedNumber} className="thumb" />
                   <span className="result-text">
                     <span className="result-name">{card.name}</span>

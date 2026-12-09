@@ -1,7 +1,7 @@
 // Una carta ya confirmada tras escanearla: la carta de TCGdex más lo que elige
-// el usuario (versión, estado, idioma, gradeada). En la fase 4 los lotes serán
-// listas de estos objetos guardadas en IndexedDB.
-import type { CardDetail, Lang, VariantId } from './tcgdex';
+// el usuario (versión, estado, idioma, gradeada). Un lote es una lista de
+// estos objetos (ver batch.ts).
+import { isLang, type CardDetail, type Lang, type VariantId } from './tcgdex';
 
 export const CONDITIONS = ['Mint', 'Near Mint', 'Excellent', 'Good', 'Light Played', 'Played', 'Poor'] as const;
 export type Condition = (typeof CONDITIONS)[number];
@@ -38,8 +38,46 @@ export function parseEuros(text: string): number | null {
   return text.trim() && Number.isFinite(value) && value >= 0 ? Math.round(value * 100) / 100 : null;
 }
 
+/**
+ * Contexto de un escaneo en curso, que viaja en la URL entre escaneo, búsqueda
+ * manual y confirmación (?modo=lote&idioma=es&reemplazar=…).
+ */
+export interface ScanContext {
+  modo: ScanMode;
+  /** Idioma que se leyó en la foto: se preselecciona al confirmar. */
+  idioma?: Lang;
+  /** Editando una carta del lote: uid de la que se sustituye al confirmar. */
+  reemplazar?: string;
+}
+
+export function scanContextFrom(params: URLSearchParams): ScanContext | undefined {
+  const modo = params.get('modo');
+  if (!isScanMode(modo)) return undefined;
+  const idioma = params.get('idioma');
+  const reemplazar = params.get('reemplazar');
+  return {
+    modo,
+    ...(isLang(idioma) && { idioma }),
+    ...(reemplazar && { reemplazar }),
+  };
+}
+
+export function scanParams(ctx: ScanContext): Record<string, string> {
+  return { ...ctx };
+}
+
 /** Enlace a una carta: su ficha, o la confirmación si se está escaneando. */
-export function cardLink(card: { lang: Lang; id: string }, modo?: ScanMode): string {
+export function cardLink(card: { lang: Lang; id: string }, ctx?: ScanContext): string {
   const path = `${card.lang}/${encodeURIComponent(card.id)}`;
-  return modo ? `/confirmar/${path}?modo=${modo}` : `/ficha/${path}`;
+  return ctx ? `/confirmar/${path}?${new URLSearchParams(scanParams(ctx))}` : `/ficha/${path}`;
+}
+
+/** Pantalla de escaneo del modo indicado. */
+export function scanLink(modo: ScanMode): string {
+  return `/escanear?modo=${modo}`;
+}
+
+/** Adónde lleva «Volver» dentro del escaneo: a la lista si se edita, si no a la cámara. */
+export function scanBackLink(ctx: ScanContext): string {
+  return ctx.reemplazar ? '/lista' : scanLink(ctx.modo);
 }

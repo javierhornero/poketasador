@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router';
+import AddedToast from '../components/AddedToast';
 import ApiKeyForm from '../components/ApiKeyForm';
+import BatchBar from '../components/BatchBar';
 import Camera from '../components/Camera';
 import CardImage from '../components/CardImage';
 import TopBar from '../components/TopBar';
@@ -8,20 +10,25 @@ import { loadProvider } from '../lib/providerSettings';
 import { identify, type Identification } from '../lib/identify';
 import type { PreparedPhoto } from '../lib/image';
 import { PROVIDERS, recognizeCard, RecognitionError, type Provider } from '../lib/recognize';
-import { cardLink, isScanMode, type ScanMode } from '../lib/scan';
+import { cardLink, isScanMode, scanParams, type ScanContext, type ScanMode } from '../lib/scan';
+import { isLang } from '../lib/tcgdex';
 
 type Step =
   | { kind: 'camera' }
   | { kind: 'working'; photo: PreparedPhoto; label: string }
-  | { kind: 'candidates'; photo: PreparedPhoto; result: Identification }
+  | { kind: 'candidates'; photo: PreparedPhoto; result: Identification; ctx: ScanContext }
   | { kind: 'error'; photo: PreparedPhoto; message: string; badKey: boolean };
 
 // Escanear: cámara → reconocimiento con Claude → búsqueda en TCGdex → candidatas.
 // Si hay una sola candidata clara se pasa directamente a confirmarla.
+//
+// Dentro del escaneo todas las navegaciones usan «replace»: el historial no se
+// llena de cámaras y confirmaciones, y «Volver» lleva siempre a un sitio claro.
 export default function ScanScreen() {
   const [params] = useSearchParams();
   const modo = params.get('modo');
   const navigate = useNavigate();
+  const added = (useLocation().state as { added?: string } | null)?.added;
   const [provider, setProvider] = useState<Provider>('claude');
   const [apiKey, setApiKey] = useState<string | null>(); // undefined = cargando
   const [step, setStep] = useState<Step>({ kind: 'camera' });
@@ -59,11 +66,13 @@ export default function ScanScreen() {
       }
       setStep({ kind: 'working', photo, label: `Buscando «${rec.name}» ${rec.number}…` });
       const result = await identify(rec, controller.signal);
+      // El idioma leído en la foto se preselecciona al confirmar.
+      const ctx: ScanContext = { modo: scanMode, ...(isLang(rec.language) && { idioma: rec.language }) };
       if (result.confident) {
-        navigate(cardLink(result.candidates[0], scanMode), { replace: true });
+        navigate(cardLink(result.candidates[0], ctx), { replace: true });
         return;
       }
-      setStep({ kind: 'candidates', photo, result });
+      setStep({ kind: 'candidates', photo, result, ctx });
     } catch (err) {
       if (controller.signal.aborted) return;
       setStep({
@@ -76,12 +85,14 @@ export default function ScanScreen() {
   }
 
   const retry = () => setStep({ kind: 'camera' });
-  const manualSearch = (query = '', lang = 'en') =>
-    `/buscar?${new URLSearchParams({ ...(query && { q: query }), lang, modo: scanMode })}`;
+  const manualSearch = (query = '', lang = 'en', ctx: ScanContext = { modo: scanMode }) =>
+    `/buscar?${new URLSearchParams({ ...(query && { q: query }), lang, ...scanParams(ctx) })}`;
 
   return (
-    <main className="screen scan-screen">
-      <TopBar title={scanMode === 'carta' ? 'Modo carta' : 'Modo lote'} />
+    <main className={`screen scan-screen ${scanMode}`}>
+      <TopBar title={scanMode === 'carta' ? 'Modo carta' : 'Modo lote'} backTo="/" />
+      {scanMode === 'lote' && <BatchBar />}
+      {added && step.kind === 'camera' && <AddedToast text={added} />}
 
       {apiKey === null && (
         <section className="settings-section">
@@ -94,7 +105,7 @@ export default function ScanScreen() {
         <>
           <Camera onPhoto={analyse} />
           <p className="muted center">
-            Encuadra la carta en el marco. ¿No la reconoce? <Link to={manualSearch()}>Búscala a mano</Link>
+            Encuadra la carta en el marco. ¿No la reconoce? <Link to={manualSearch()} replace>Búscala a mano</Link>
           </p>
         </>
       )}
@@ -114,7 +125,7 @@ export default function ScanScreen() {
             ) : (
               <button type="button" className="primary-button" onClick={retry}>Repetir foto</button>
             )}
-            <Link to={manualSearch()} className="secondary-button">Buscar a mano</Link>
+            <Link to={manualSearch()} replace className="secondary-button">Buscar a mano</Link>
           </div>
         </>
       )}
@@ -127,7 +138,7 @@ export default function ScanScreen() {
           <ul className="candidate-grid">
             {step.result.candidates.map((card) => (
               <li key={card.id}>
-                <Link to={cardLink(card, scanMode)} className="candidate">
+                <Link to={cardLink(card, step.ctx)} replace className="candidate">
                   <CardImage key={card.image} image={card.image} quality="low" name={card.name} number={card.printedNumber} className="thumb" />
                   <span className="candidate-name">{card.name}</span>
                   <span className="muted">{card.setName}</span>
@@ -138,7 +149,7 @@ export default function ScanScreen() {
           </ul>
           <div className="button-row">
             <button type="button" className="secondary-button" onClick={retry}>Repetir foto</button>
-            <Link to={manualSearch(step.result.manualQuery, step.result.lang)} className="secondary-button">
+            <Link to={manualSearch(step.result.manualQuery, step.result.lang, step.ctx)} replace className="secondary-button">
               Buscar a mano
             </Link>
           </div>

@@ -1,62 +1,119 @@
 import { useState } from 'react';
-import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { CardHeader, PriceBox, VariantPicker } from '../components/CardParts';
 import SimilarCards from '../components/SimilarCards';
 import TopBar from '../components/TopBar';
 import { useCard } from '../components/useCard';
-import { cardLink, CONDITIONS, isScanMode, parseEuros, type Condition, type ScanMode, type ScannedCard } from '../lib/scan';
+import { addToBatch, updateInBatch, useBatch } from '../lib/batch';
+import { formatEuro } from '../lib/format';
+import {
+  cardLink,
+  CONDITIONS,
+  itemPrice,
+  parseEuros,
+  scanBackLink,
+  scanContextFrom,
+  scanLink,
+  scanParams,
+  type Condition,
+  type ScanContext,
+  type ScannedCard,
+} from '../lib/scan';
 import { defaultVariant, LANGS, type CardDetail, type Lang, type VariantId } from '../lib/tcgdex';
 
-// Confirmar la carta escaneada: versión, estado, idioma y si está gradeada.
+// Confirmar una carta: versión, estado, idioma y si está gradeada.
+// - Modo carta: lleva al resultado.
+// - Modo lote: la añade al lote y vuelve a la cámara.
+// - Editando una carta del lote (?reemplazar=uid): parte de sus datos y la sustituye.
 export default function ConfirmScreen() {
   const { lang = '', id = '' } = useParams();
   const [params] = useSearchParams();
-  const modo = params.get('modo');
-  const { card, error } = useCard(lang, id);
+  const ctx = scanContextFrom(params);
+  const batch = useBatch();
+  const editing = ctx?.reemplazar ? batch?.find((it) => it.uid === ctx.reemplazar) : undefined;
+  // Si se edita sin cambiar de carta, se usa la copia guardada (con sus precios) sin pedirla otra vez.
+  const sameCard = editing && editing.card.lang === lang && editing.card.id === id ? editing.card : undefined;
+  const loaded = useCard(lang, id, !!sameCard);
+  const card = sameCard ?? loaded.card;
 
-  if (!isScanMode(modo)) return <Navigate to="/" replace />;
+  if (!ctx) return <Navigate to="/" replace />;
+  // Editando: esperar a leer el lote; si la carta ya no está, volver a la lista.
+  if (ctx.reemplazar && batch && !editing) return <Navigate to="/lista" replace />;
+  const waiting = ctx.reemplazar && !batch;
+
   return (
     <main className="screen">
-      <TopBar title="Confirmar carta" />
-      {error && <p className="error-box">{error}</p>}
-      {!card && !error && <p className="muted center">Cargando…</p>}
-      {card && <ConfirmForm key={`${lang}|${id}`} card={card} modo={modo} />}
+      <TopBar title={ctx.reemplazar ? 'Editar carta' : 'Confirmar carta'} backTo={scanBackLink(ctx)} />
+      {loaded.error && !card && <p className="error-box">{loaded.error}</p>}
+      {(!card || waiting) && !loaded.error && <p className="muted center">Cargando…</p>}
+      {card && !waiting && <ConfirmForm key={`${lang}|${id}`} card={card} ctx={ctx} editing={editing} />}
     </main>
   );
 }
 
-function ConfirmForm({ card, modo }: { card: CardDetail; modo: ScanMode }) {
+interface FormProps {
+  card: CardDetail;
+  ctx: ScanContext;
+  /** Carta del lote que se está editando (sus valores son los iniciales). */
+  editing?: ScannedCard;
+}
+
+function ConfirmForm({ card, ctx, editing }: FormProps) {
   const navigate = useNavigate();
-  const [variant, setVariant] = useState<VariantId>(() => defaultVariant(card));
-  const [condition, setCondition] = useState<Condition | ''>('');
-  const [language, setLanguage] = useState<Lang>(card.lang);
-  const [graded, setGraded] = useState(false);
-  const [manualPrice, setManualPrice] = useState('');
+  const [variant, setVariant] = useState<VariantId>(() =>
+    editing && card.variants.some((v) => v.id === editing.variant) ? editing.variant : defaultVariant(card),
+  );
+  const [condition, setCondition] = useState<Condition | ''>(editing?.condition ?? '');
+  const [language, setLanguage] = useState<Lang>(editing?.language ?? ctx.idioma ?? card.lang);
+  const [graded, setGraded] = useState(editing?.graded ?? false);
+  const [manualPrice, setManualPrice] = useState(editing?.manualPrice != null ? String(editing.manualPrice).replace('.', ',') : '');
+  const [saving, setSaving] = useState(false);
 
   const prices = card.variants.find((v) => v.id === variant)?.prices ?? null;
   const priceValid = !graded || !manualPrice.trim() || parseEuros(manualPrice) !== null;
 
-  function confirm() {
-    if (!condition || !priceValid) return;
+  async function confirm() {
+    if (!condition || !priceValid || saving) return;
     const item: ScannedCard = {
-      uid: crypto.randomUUID(),
+      uid: editing?.uid ?? crypto.randomUUID(),
       card,
       variant,
       condition,
       language,
       graded,
       manualPrice: graded ? parseEuros(manualPrice) : null,
-      scannedAt: new Date().toISOString(),
+      scannedAt: editing?.scannedAt ?? new Date().toISOString(),
     };
-    // El modo lote (fase 4) añadirá aquí la carta a la lista.
-    if (modo === 'carta') navigate('/resultado', { state: { item } });
+    if (ctx.modo === 'carta') {
+      navigate('/resultado', { replace: true, state: { item } });
+      return;
+    }
+    setSaving(true);
+    if (editing) {
+      await updateInBatch(item);
+      navigate('/lista', { replace: true });
+    } else {
+      await addToBatch(item);
+      const price = itemPrice(item);
+      navigate(scanLink('lote'), {
+        replace: true,
+        state: { added: `${card.name}${price !== null ? ` · ${formatEuro(price)}` : ''}` },
+      });
+    }
   }
+
+  const otherCardSearch = `/buscar?${new URLSearchParams({ q: card.lang === 'ja' ? (card.nameEn ?? card.name) : card.name, lang: card.lang, ...scanParams(ctx) })}`;
 
   return (
     <article className="card-detail">
       <CardHeader card={card} />
       <VariantPicker card={card} value={variant} onChange={setVariant} />
-      <SimilarCards card={card} linkTo={(c) => cardLink(c, modo)} />
+      <SimilarCards card={card} linkTo={(c) => cardLink(c, ctx)} />
+      {editing && (
+        <Link to={otherCardSearch} replace className="secondary-button wide-link">
+          Cambiar por otra carta
+        </Link>
+      )}
       <PriceBox card={card} main={prices?.trend ?? null} />
 
       <section className="confirm-fields">
@@ -103,8 +160,13 @@ function ConfirmForm({ card, modo }: { card: CardDetail; modo: ScanMode }) {
         {!priceValid && <p className="error-box">El precio no es un número válido.</p>}
       </section>
 
-      <button type="button" className="primary-button wide" onClick={confirm} disabled={!condition || !priceValid}>
-        Confirmar
+      <button
+        type="button"
+        className="primary-button wide"
+        onClick={confirm}
+        disabled={!condition || !priceValid || saving}
+      >
+        {editing ? 'Guardar cambios' : ctx.modo === 'lote' ? 'Añadir al lote' : 'Confirmar'}
       </button>
     </article>
   );

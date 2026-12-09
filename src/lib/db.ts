@@ -9,6 +9,7 @@
 // en la fase 4) se sube DB_VERSION y se añade un paso en upgrade(). El navegador
 // ejecuta solo los pasos que le falten a la base de datos que ya tiene el móvil.
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import type { ScannedCard } from './scan';
 
 // Las claves solo viven aquí, nunca en el código ni en el repo.
 export interface Settings {
@@ -18,14 +19,18 @@ export interface Settings {
   apiKey: string;
   /** Clave de la API de DeepSeek. */
   deepseekKey: string;
+  /** Dominio de eBay para las búsquedas de vendidos. */
+  ebayDomain: 'ebay.com' | 'ebay.es';
 }
 
 interface PokeTasadorDB extends DBSchema {
   settings: { key: keyof Settings; value: Settings[keyof Settings] };
+  /** Lote en curso (una sola entrada, 'current'): se guarda con cada cambio. */
+  batch: { key: 'current'; value: ScannedCard[] };
 }
 
 const DB_NAME = 'poketasador';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let dbPromise: Promise<IDBPDatabase<PokeTasadorDB>> | undefined;
 
@@ -33,6 +38,13 @@ function db(): Promise<IDBPDatabase<PokeTasadorDB>> {
   dbPromise ??= openDB<PokeTasadorDB>(DB_NAME, DB_VERSION, {
     upgrade(database, oldVersion) {
       if (oldVersion < 1) database.createObjectStore('settings');
+      if (oldVersion < 2) database.createObjectStore('batch');
+    },
+    // Si otra pestaña con una versión más nueva de la app necesita actualizar la
+    // base de datos, se cierra la conexión de esta para no bloquearla.
+    blocking() {
+      dbPromise?.then((database) => database.close());
+      dbPromise = undefined;
     },
   });
   return dbPromise;
@@ -60,4 +72,13 @@ async function requestPersistentStorage(): Promise<void> {
   if (navigator.storage?.persist && !(await navigator.storage.persisted())) {
     await navigator.storage.persist();
   }
+}
+
+export async function getBatch(): Promise<ScannedCard[]> {
+  return (await (await db()).get('batch', 'current')) ?? [];
+}
+
+export async function saveBatch(items: ScannedCard[]): Promise<void> {
+  await (await db()).put('batch', items, 'current');
+  await requestPersistentStorage();
 }

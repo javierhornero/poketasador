@@ -7,8 +7,19 @@ import type { CardDetail } from './tcgdex';
  * japonesas se usa el nombre inglés del Pokémon cuando se conoce.
  */
 export function searchText(card: CardDetail): string {
-  const name = card.lang === 'ja' ? (card.nameEn ?? card.name) : card.name;
+  const name = card.lang === 'ja' ? japaneseNameInEnglish(card) : card.name;
   return [name, card.localId, card.lang === 'ja' ? 'Japanese' : ''].filter(Boolean).join(' ');
+}
+
+/**
+ * Nombre inglés de una carta japonesa. nameEn es solo el Pokémon («Charizard»),
+ * así que se le añade el sufijo latino del nombre impreso («リザードンex» → «ex»,
+ * también V, VMAX, GX…), que distingue versiones muy distintas en precio.
+ */
+function japaneseNameInEnglish(card: CardDetail): string {
+  if (!card.nameEn) return card.name;
+  const suffix = card.name.match(/[A-Za-z][A-Za-z\s-]*$/)?.[0].trim();
+  return suffix ? `${card.nameEn} ${suffix}` : card.nameEn;
 }
 
 /**
@@ -20,4 +31,17 @@ export function cardmarketUrl(card: CardDetail): string {
     return `https://www.cardmarket.com/en/Pokemon/Products?idProduct=${card.cardmarketId}`;
   }
   return `https://www.cardmarket.com/en/Pokemon/Products/Search?searchString=${encodeURIComponent(searchText(card))}`;
+}
+
+export type EbayDomain = 'ebay.com' | 'ebay.es';
+
+/** Búsqueda en eBay limitada a ventas completadas (precios a los que se ha vendido de verdad). */
+export function ebayUrl(card: CardDetail, domain: EbayDomain): string {
+  const query = new URLSearchParams({ _nkw: searchText(card), LH_Sold: '1', LH_Complete: '1' });
+  return `https://www.${domain}/sch/i.html?${query}`;
+}
+
+/** PriceCharting: precios por grado (PSA 10, PSA 9…). Solo tiene sentido en gradeadas. */
+export function pricechartingUrl(card: CardDetail): string {
+  return `https://www.pricecharting.com/search-products?${new URLSearchParams({ type: 'prices', q: searchText(card) })}`;
 }

@@ -1,6 +1,10 @@
 import { Link } from 'react-router';
+import { useBatch } from '../lib/batch';
+import { scanLink } from '../lib/scan';
 
 export default function Home() {
+  const batch = useBatch();
+  const inProgress = batch?.length ?? 0;
   return (
     <main className="screen home">
       <header className="home-header">
@@ -10,14 +14,23 @@ export default function Home() {
       </header>
 
       <nav className="home-modes">
-        <Link to="/escanear?modo=carta" className="big-button primary">
+        <Link to={scanLink('carta')} className="big-button primary">
           <span className="big-button-title">Modo carta</span>
           <span className="big-button-sub">Tasa una carta suelta</span>
         </Link>
-        <Link to="/lote" className="big-button secondary">
+        <Link to={scanLink('lote')} className="big-button secondary">
           <span className="big-button-title">Modo lote</span>
-          <span className="big-button-sub">Escanea varias y suma el total</span>
+          <span className="big-button-sub">
+            {inProgress
+              ? `Lote en curso: ${inProgress} ${inProgress === 1 ? 'carta' : 'cartas'}`
+              : 'Escanea varias y suma el total'}
+          </span>
         </Link>
+        {inProgress > 0 && (
+          <Link to="/lista" className="footer-link center">
+            Ver la lista del lote
+          </Link>
+        )}
       </nav>
 
       <nav className="home-footer">
