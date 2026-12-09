@@ -43,3 +43,9 @@ Cuando se publique una versión nueva, la app mostrará el aviso «Hay una versi
 ## Clave de la API de reconocimiento
 
 La clave de Anthropic se introduce en **Ajustes** dentro de la app y se guarda solo en el iPhone (IndexedDB). No está en el código ni en este repositorio, y no debe añadirse nunca.
+
+## Licencia
+
+[PolyForm Noncommercial 1.0.0](LICENSE.md): puedes usar, estudiar y modificar el código para fines **no comerciales** (uso personal, aprendizaje, investigación…). No se permite venderlo ni usarlo con fines comerciales.
+
+Copyright (c) 2026 javierhornero.
