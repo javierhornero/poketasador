@@ -6,11 +6,11 @@ export default function Home() {
       <header className="home-header">
         <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="home-logo" />
         <h1>PokéTasador</h1>
-        <p className="muted">Escanea cartas y tasa lotes con precios de Cardmarket</p>
+        <p className="muted">Aplicación creada por javierhornero, no a la venta</p>
       </header>
 
       <nav className="home-modes">
-        <Link to="/carta" className="big-button primary">
+        <Link to="/escanear?modo=carta" className="big-button primary">
           <span className="big-button-title">Modo carta</span>
           <span className="big-button-sub">Tasa una carta suelta</span>
         </Link>

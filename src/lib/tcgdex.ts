@@ -314,9 +314,11 @@ function toCardDetail(lang: Lang, card: ApiCard): CardDetail {
   const variants: PriceVariant[] = [];
 
   // Campos sin sufijo = versión estándar de la carta (normal u holo, según la carta).
+  // Es holo si solo existe en holo o si su rareza lo dice: en sets antiguos TCGdex
+  // marca algunas «Holo Rare» también como normal (p. ej. ex1-13, Swampert).
   if (v.normal || v.holo || !v.reverse) {
-    const holoOnly = v.holo && !v.normal;
-    variants.push({ id: holoOnly ? 'holo' : 'normal', label: holoOnly ? 'Holo' : 'Normal', prices: priceLine(cm, '') });
+    const isHolo = (v.holo && !v.normal) || /holo/i.test(card.rarity ?? '');
+    variants.push({ id: isHolo ? 'holo' : 'normal', label: isHolo ? 'Holo' : 'Normal', prices: priceLine(cm, '') });
   }
   // Campos "-holo" = versión reverse. Solo tienen sentido si la carta tiene reverse.
   if (v.reverse) {
@@ -338,6 +340,11 @@ function toCardDetail(lang: Lang, card: ApiCard): CardDetail {
     cardmarketId: typeof idProduct === 'number' ? idProduct : undefined,
     pricesUpdated: typeof cm?.updated === 'string' ? cm.updated : undefined,
   };
+}
+
+/** Versión que se elige por defecto: la primera con precio (si no, la primera). */
+export function defaultVariant(card: CardDetail): VariantId {
+  return (card.variants.find((v) => v.prices) ?? card.variants[0]).id;
 }
 
 /** URL de la imagen. TCGdex da la base y se le añade calidad y formato. */

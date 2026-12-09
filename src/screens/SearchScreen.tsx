@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import CardImage from '../components/CardImage';
 import TopBar from '../components/TopBar';
+import { cardLink, isScanMode } from '../lib/scan';
 import { loadPokemonNames, suggestNames, type NameIndex } from '../lib/pokemonNames';
 import { isLang, LANGS, peekSearch, searchCards, type CardSummary, type Lang } from '../lib/tcgdex';
 
@@ -27,6 +28,10 @@ export default function SearchScreen() {
   const langParam = params.get('lang');
   const lang: Lang = isLang(langParam) ? langParam : 'en';
   const key = `${lang}|${query}`;
+  // Si se llega desde el escaneo (?modo=carta), elegir una carta lleva a confirmarla.
+  const modoParam = params.get('modo');
+  const modo = isScanMode(modoParam) ? modoParam : undefined;
+  const extra: Record<string, string> = modo ? { modo } : {};
 
   const [text, setText] = useState(query);
   const [loaded, setLoaded] = useState<Loaded>();
@@ -81,7 +86,7 @@ export default function SearchScreen() {
 
   function runSearch(value: string) {
     const q = value.trim();
-    if (q) setParams({ q, lang }, { replace: true });
+    if (q) setParams({ q, lang, ...extra }, { replace: true });
     // En el iPhone, quitar el foco cierra el teclado y deja ver los resultados.
     (document.activeElement as HTMLElement | null)?.blur();
   }
@@ -97,7 +102,7 @@ export default function SearchScreen() {
   }
 
   function changeLang(next: Lang) {
-    setParams(query ? { q: query, lang: next } : { lang: next }, { replace: true });
+    setParams(query ? { q: query, lang: next, ...extra } : { lang: next, ...extra }, { replace: true });
   }
 
   return (
@@ -171,7 +176,7 @@ export default function SearchScreen() {
           <ul className="result-list">
             {results.map((card) => (
               <li key={card.id}>
-                <Link to={`/ficha/${card.lang}/${encodeURIComponent(card.id)}`} className="result-row">
+                <Link to={cardLink(card, modo)} className="result-row">
                   <CardImage key={card.image} image={card.image} quality="low" name={card.name} number={card.printedNumber} className="thumb" />
                   <span className="result-text">
                     <span className="result-name">{card.name}</span>
