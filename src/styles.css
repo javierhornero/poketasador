@@ -89,12 +89,131 @@ a { color: inherit; }
 .top-bar { display: flex; align-items: center; gap: 12px; }
 .top-bar h1 { font-size: 1.3rem; }
 .back-link {
+  border: 0;
   padding: 10px 14px;
   border-radius: 12px;
   background: var(--surface);
-  text-decoration: none;
+  color: var(--text);
+  font: inherit;
   font-weight: 600;
 }
+
+/* ---------- Selector segmentado (idioma, versión) ---------- */
+.segmented {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--surface);
+}
+.segmented button {
+  flex: 1;
+  min-height: 44px; /* tamaño mínimo de toque recomendado por Apple */
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+}
+.segmented button.active { background: var(--surface-2); color: var(--text); }
+
+/* ---------- Búsqueda ---------- */
+.search-form { display: flex; gap: 8px; }
+.search-form input {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 2px solid var(--surface-2);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  /* 16px o más: con menos, Safari de iOS hace zoom al enfocar el campo. */
+  font: inherit;
+  font-size: 1.05rem;
+}
+.search-form input:focus { outline: none; border-color: var(--accent); }
+.search-button {
+  min-height: 52px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--primary);
+  color: var(--primary-text);
+  font: inherit;
+  font-weight: 700;
+}
+.search-button:disabled { opacity: 0.4; }
+
+.error-box {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #3b1d24;
+  color: #fecaca;
+}
+
+.result-count { margin: -8px 0 -12px; font-size: 0.9rem; }
+.result-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.result-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px;
+  border-radius: 14px;
+  background: var(--surface);
+  text-decoration: none;
+}
+.result-row:active { background: var(--surface-2); }
+.result-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.result-name { font-weight: 700; font-size: 1.05rem; }
+
+/* ---------- Imagen de carta (proporción real 63 × 88 mm) ---------- */
+.card-image { display: block; aspect-ratio: 63 / 88; border-radius: 4.5% / 3.2%; object-fit: cover; }
+.card-image.thumb { width: 64px; flex-shrink: 0; }
+.card-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px;
+  background: var(--surface-2);
+  border: 2px dashed #3a4257;
+  text-align: center;
+  overflow: hidden;
+}
+.card-placeholder-name { font-weight: 700; font-size: 0.75rem; word-break: break-word; }
+.card-placeholder-number { color: var(--muted); font-size: 0.7rem; }
+.card-image.thumb .card-placeholder-name { font-size: 0.6rem; }
+
+/* ---------- Ficha ---------- */
+.card-detail { display: flex; flex-direction: column; gap: 18px; }
+.card-image.detail-image { width: min(72vw, 300px); margin: 0 auto; box-shadow: 0 12px 32px rgb(0 0 0 / 0.45); }
+.card-image.detail-image .card-placeholder-name { font-size: 1.3rem; }
+.card-image.detail-image .card-placeholder-number { font-size: 1rem; }
+.card-detail-header { text-align: center; }
+.card-detail-header h2 { margin: 0; font-size: 1.6rem; }
+.card-detail-header p { margin: 6px 0 0; }
+
+.price-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 20px;
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.price-label { color: var(--muted); font-size: 0.95rem; }
+.price-main { font-size: 2.6rem; font-weight: 800; color: var(--ok); font-variant-numeric: tabular-nums; }
+.price-main.no-price { font-size: 1.8rem; color: var(--muted); }
+.price-rows { display: flex; gap: 12px; width: 100%; margin: 12px 0 0; }
+.price-rows div { flex: 1; padding: 10px; border-radius: 12px; background: var(--surface-2); text-align: center; }
+.price-rows dt { color: var(--muted); font-size: 0.85rem; }
+.price-rows dd { margin: 4px 0 0; font-weight: 700; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+.price-note { margin: 12px 0 0; font-size: 0.8rem; text-align: center; }
 
 /* ---------- Aviso de actualización ---------- */
 .update-toast {

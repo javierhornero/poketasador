@@ -171,11 +171,11 @@ Todo se guarda en IndexedDB en el propio iPhone.
 
 ### Verificado (9-12-2026, con llamadas reales a TCGdex)
 
-- **Cartas japonesas:** TCGdex tiene precio de Cardmarket para las japonesas desde Sol y Luna hasta los sets de 2026; las anteriores a 2004 no tienen precio («sin precio» + enlaces). Solo ~30 % de las japonesas tiene imagen (faltan Sol y Luna y la era Mega). Si no hay imagen japonesa se muestra la inglesa de la misma carta si se encuentra, o un recuadro con nombre y número. Los sets japoneses tienen IDs propios (`SV2a`, `S12a`), no traducibles a los ingleses: el reconocimiento debe leer el nombre en japonés y el código de set impreso.
+- **Cartas japonesas:** TCGdex tiene precio de Cardmarket para las japonesas desde Sol y Luna hasta los sets de 2026; las anteriores a 2004 no tienen precio («sin precio» + enlaces). Solo ~30 % de las japonesas tiene imagen (faltan Sol y Luna y la era Mega). Si no hay imagen se muestra un recuadro con nombre y número (no hay forma fiable de relacionar una carta japonesa con su equivalente inglesa, y mostrar otra carta confundiría). Los sets japoneses tienen IDs propios (`SV2a`, `S12a`), no traducibles a los ingleses: el reconocimiento debe leer el nombre en japonés y el código de set impreso.
 - **Español:** mismo ID y mismo precio que la inglesa; cambian nombre de set e imagen.
 - **Ficha de Cardmarket:** TCGdex da `pricing.cardmarket.idProduct`. La URL `https://www.cardmarket.com/en/Pokemon/Products?idProduct={idProduct}` abre la ficha (comprobado a mano). Si no hay `idProduct`, se usa la búsqueda.
 - **Reglas de datos:**
   - Excluir cartas de TCG Pocket (serie `tcgp`, sets `A1`, `A2a`…), que aparecen en las búsquedas.
   - El número (`localId`) va con o sin ceros según el set (`sv01-025`, `basep-25`) y el filtro `localId` de la API busca coincidencias parciales: comparar el número en el cliente sin ceros a la izquierda.
-  - El sufijo `-holo` de Cardmarket es la versión brillante (holo o reverse). Si la carta solo existe en holo, el precio principal es `trend-holo`.
+  - Los campos sin sufijo (`trend`, `low`, `avg30`) son el precio de la versión estándar de la carta, sea normal u holo: en una carta solo-holo (p. ej. `sv03.5-006`, Charizard ex) `trend` es su precio y `trend-holo` viene a 0 o con valores sin sentido. Los campos `-holo` solo se usan como precio de la versión **reverse**, y solo si la carta tiene `variants.reverse`.
   - Un precio `0` o `null` significa «sin precio», nunca 0 €.

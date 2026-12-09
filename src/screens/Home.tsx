@@ -21,6 +21,7 @@ export default function Home() {
       </nav>
 
       <nav className="home-footer">
+        <Link to="/buscar" className="footer-link">Buscar</Link>
         <Link to="/historial" className="footer-link">Historial</Link>
         <Link to="/ajustes" className="footer-link">Ajustes</Link>
       </nav>

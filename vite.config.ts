@@ -41,6 +41,22 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,ico}'],
         // Cualquier navegación dentro de la app devuelve index.html desde la caché.
         navigateFallback: `${BASE}index.html`,
+        // Las imágenes de las cartas no cambian nunca: «cache first» = si está en
+        // caché se usa sin ir a la red. Se limita para no llenar el iPhone.
+        // Los datos y precios de la API NO se cachean: siempre van a la red.
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.origin === 'https://assets.tcgdex.net',
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'tcgdex-images',
+              expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 60, purgeOnQuotaError: true },
+              // Solo respuestas 200 reales. Las imágenes se piden con CORS
+              // (crossOrigin="anonymous"), así que nunca son respuestas «opacas» (status 0).
+              cacheableResponse: { statuses: [200] },
+            },
+          },
+        ],
       },
     }),
   ],
