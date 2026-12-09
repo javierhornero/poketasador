@@ -10,9 +10,14 @@
 // ejecuta solo los pasos que le falten a la base de datos que ya tiene el móvil.
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 
+// Las claves solo viven aquí, nunca en el código ni en el repo.
 export interface Settings {
-  /** Clave de la API de Anthropic. Solo vive aquí, nunca en el código ni en el repo. */
+  /** Proveedor de reconocimiento elegido. Sin guardar = Claude. */
+  provider: 'claude' | 'deepseek';
+  /** Clave de la API de Anthropic (Claude). */
   apiKey: string;
+  /** Clave de la API de DeepSeek. */
+  deepseekKey: string;
 }
 
 interface PokeTasadorDB extends DBSchema {

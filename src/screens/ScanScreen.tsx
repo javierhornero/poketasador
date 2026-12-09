@@ -4,10 +4,10 @@ import ApiKeyForm from '../components/ApiKeyForm';
 import Camera from '../components/Camera';
 import CardImage from '../components/CardImage';
 import TopBar from '../components/TopBar';
-import { getSetting } from '../lib/db';
+import { loadProvider } from '../lib/providerSettings';
 import { identify, type Identification } from '../lib/identify';
 import type { PreparedPhoto } from '../lib/image';
-import { recognizeCard, RecognitionError } from '../lib/recognize';
+import { PROVIDERS, recognizeCard, RecognitionError, type Provider } from '../lib/recognize';
 import { cardLink, isScanMode, type ScanMode } from '../lib/scan';
 
 type Step =
@@ -22,12 +22,16 @@ export default function ScanScreen() {
   const [params] = useSearchParams();
   const modo = params.get('modo');
   const navigate = useNavigate();
+  const [provider, setProvider] = useState<Provider>('claude');
   const [apiKey, setApiKey] = useState<string | null>(); // undefined = cargando
   const [step, setStep] = useState<Step>({ kind: 'camera' });
   const controllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    getSetting('apiKey').then((key) => setApiKey(key ?? null));
+    loadProvider().then((p) => {
+      setProvider(p.provider);
+      setApiKey(p.apiKey);
+    });
     // Al salir de la pantalla se cancela el reconocimiento en curso.
     return () => controllerRef.current?.abort();
   }, []);
@@ -48,7 +52,7 @@ export default function ScanScreen() {
     controllerRef.current = controller;
     try {
       setStep({ kind: 'working', photo, label: 'Reconociendo la carta…' });
-      const rec = await recognizeCard(apiKey, photo.base64, controller.signal);
+      const rec = await recognizeCard(provider, apiKey, photo.base64, controller.signal);
       if (!rec.isPokemonCard) {
         setStep({ kind: 'error', photo, badKey: false, message: 'No parece una carta Pokémon. Repite la foto con la carta dentro del marco.' });
         return;
@@ -81,8 +85,8 @@ export default function ScanScreen() {
 
       {apiKey === null && (
         <section className="settings-section">
-          <h2>Falta la clave de la API</h2>
-          <ApiKeyForm onSaved={setApiKey} />
+          <h2>Falta la clave de {PROVIDERS[provider].label}</h2>
+          <ApiKeyForm provider={provider} onSaved={setApiKey} />
         </section>
       )}
 
