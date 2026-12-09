@@ -506,6 +506,7 @@ a { color: inherit; }
 .link-button.ebay { color: #93c5fd; }
 .link-button.cm { color: var(--accent); }
 .link-button.pc { color: var(--primary); }
+.link-button.alt { color: #c4b5fd; }
 .card-detail > .link-buttons { justify-content: center; margin-top: 12px; }
 .wide-link { width: 100%; margin: 8px 0 4px; }
 /* En lote hay una barra más arriba: cámara algo más baja para que el disparador quepa sin desplazar. */
@@ -612,3 +613,5 @@ a { color: inherit; }
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
 }
 .scroll-top-button:active { filter: brightness(0.9); }
+/* Con tres botones, el último ocupa la fila entera. */
+.graded-links > :last-child:nth-child(odd) { grid-column: 1 / -1; }

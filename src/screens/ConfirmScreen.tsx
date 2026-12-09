@@ -201,7 +201,7 @@ function ConfirmForm({ card, ctx, editing }: FormProps) {
                 onChange={(e) => setManualPrice(e.target.value)}
               />
               <small className="muted">
-                Mira el precio en PriceCharting o eBay y escríbelo aquí. Sin precio, la carta cuenta como «sin precio».
+                Mira el precio en PriceCharting, eBay o Alt y escríbelo aquí. Sin precio, la carta cuenta como «sin precio».
               </small>
             </label>
           </>

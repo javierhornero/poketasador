@@ -48,6 +48,15 @@ export function ebayUrl(card: CardDetail, domain: EbayDomain, extra = ''): strin
   return `https://www.${domain}/sch/i.html?${query}`;
 }
 
+/**
+ * Alt (alt.xyz): ventas y precios de gradeadas. `extra` se añade a la búsqueda
+ * («PSA 10»), que así encuentra esa carta con esa nota.
+ */
+export function altUrl(card: CardDetail, extra = ''): string {
+  const query = [searchText(card), extra].filter(Boolean).join(' ');
+  return `https://alt.xyz/browse?${new URLSearchParams({ query })}`;
+}
+
 /** PriceCharting: precios por grado (PSA 10, PSA 9…). Solo tiene sentido en gradeadas. */
 export function pricechartingUrl(card: CardDetail): string {
   return `https://www.pricecharting.com/search-products?${new URLSearchParams({ type: 'prices', q: searchText(card) })}`;

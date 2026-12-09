@@ -61,7 +61,7 @@ export default function BatchItemRow({ item, ebayDomain, onRemove, onQuantity }:
       )}
 
       <div className="batch-row-actions">
-        <LinkButtons card={card} graded={item.graded} ebayDomain={ebayDomain} />
+        <LinkButtons card={card} graded={item.graded} grading={item.grading} ebayDomain={ebayDomain} />
         {onRemove && (
           <div className="batch-row-edit">
             <Link to={cardLink(card, { modo: 'lote', reemplazar: item.uid })} replace className="small-button ghost">

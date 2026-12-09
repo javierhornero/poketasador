@@ -39,7 +39,7 @@ export default function ResultScreen() {
               : `Tendencia de Cardmarket${card.pricesUpdated ? `, actualizada el ${formatDate(card.pricesUpdated)}` : ''}. Es el mismo precio para cualquier estado e idioma.`
           }
         />
-        <LinkButtons card={card} graded={item.graded} ebayDomain={ebayDomain} />
+        <LinkButtons card={card} graded={item.graded} grading={item.grading} ebayDomain={ebayDomain} />
         <div className="button-row">
           <Link to="/escanear?modo=carta" replace className="primary-button">Escanear otra</Link>
           <Link to="/" className="secondary-button">Inicio</Link>

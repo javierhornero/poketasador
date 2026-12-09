@@ -73,7 +73,7 @@ function GradedSection({ card }: { card: CardDetail }) {
         </label>
       </div>
       <GradedLinks card={card} company={company} grade={grade} ebayDomain={ebayDomain} />
-      <small className="muted">Cardmarket no tiene precios de gradeadas: míralo en PriceCharting o en ventas de eBay.</small>
+      <small className="muted">Cardmarket no tiene precios de gradeadas: míralo en PriceCharting, en ventas de eBay o en Alt.</small>
     </section>
   );
 }
