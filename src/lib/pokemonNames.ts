@@ -6,9 +6,11 @@
 
 type Row = [dex: number, en: string, es: string, ja: string];
 
-interface NameIndex {
+export interface NameIndex {
   /** Nombre latino normalizado ("mrmime", "flabebe") → filas que lo tienen. */
   byLatin: Map<string, Row[]>;
+  /** Filas en orden de Pokédex con sus nombres latinos normalizados (para buscar por prefijo). */
+  byDex: { row: Row; latin: string[] }[];
   /** Todas las filas, de nombre japonés más largo a más corto. */
   byJaLength: Row[];
 }
@@ -20,18 +22,20 @@ let indexPromise: Promise<NameIndex> | undefined;
  * un archivo aparte, así no pesa en el arranque de la app (y el service worker la
  * precachea igualmente, porque es un .js más).
  */
-function loadIndex(): Promise<NameIndex> {
+export function loadPokemonNames(): Promise<NameIndex> {
   indexPromise ??= import('../data/pokemon-names.json').then(({ default: data }) => {
     const rows = data as Row[];
     const byLatin = new Map<string, Row[]>();
-    for (const row of rows) {
-      for (const name of new Set([normalizeLatin(row[1]), normalizeLatin(row[2])])) {
-        byLatin.set(name, [...(byLatin.get(name) ?? []), row]);
-      }
-    }
+    const byDex = rows.map((row) => {
+      const latin = [...new Set([normalizeLatin(row[1]), normalizeLatin(row[2])])];
+      for (const name of latin) byLatin.set(name, [...(byLatin.get(name) ?? []), row]);
+      return { row, latin };
+    });
     const byJaLength = [...rows].sort((a, b) => b[3].length - a[3].length);
-    return { byLatin, byJaLength };
+    return { byLatin, byDex, byJaLength };
   });
+  // Si falla la carga (sin conexión y sin caché), se permite reintentar la próxima vez.
+  indexPromise.catch(() => (indexPromise = undefined));
   return indexPromise;
 }
 
@@ -42,6 +46,67 @@ function normalizeLatin(value: string): string {
     .replace(/[̀-ͯ]/g, '') // quita tildes y diéresis
     .toLowerCase()
     .replace(/[^a-z0-9]/g, '');
+}
+
+/** Pokémon cuyo nombre en inglés o español empieza por `prefix`, en orden de Pokédex. */
+function rowsByPrefix(index: NameIndex, prefix: string, limit: number): Row[] {
+  const found: Row[] = [];
+  for (const { row, latin } of index.byDex) {
+    if (latin.some((name) => name.startsWith(prefix))) found.push(row);
+    if (found.length === limit) break;
+  }
+  return found;
+}
+
+export interface NameSuggestion {
+  dex: number;
+  /** Nombre a mostrar en la lista, en el idioma de búsqueda. */
+  label: string;
+  /** Otros nombres útiles: el inglés si difiere del español, el japonés en modo Japonés. */
+  secondary: string[];
+  /** Texto completo que queda en el buscador al elegir la sugerencia. */
+  text: string;
+}
+
+/**
+ * Sugerencias de autocompletado para lo que se está escribiendo.
+ * Se completa la última palabra ("mega chari" → "mega Charizard") o, si la
+ * frase entera es el comienzo de un nombre de varias palabras, toda ella
+ * ("tapu ko" → "Tapu Koko").
+ */
+export function suggestNames(index: NameIndex, text: string, lang: 'en' | 'es' | 'ja', limit = 6): NameSuggestion[] {
+  if (!/[a-z]$/i.test(text.trimEnd()) || text !== text.trimStart()) return [];
+  const lastSpace = text.lastIndexOf(' ');
+  const candidates: { start: number; prefix: string }[] = [{ start: 0, prefix: normalizeLatin(text) }];
+  if (lastSpace !== -1) {
+    // Solo se completa la última palabra si lo anterior no es ya un Pokémon:
+    // "mega chari" → sí; "charizard ex" → no (si no, "ex" sugeriría Exeggcute).
+    const before = text.slice(0, lastSpace);
+    const namesBefore = [before, ...before.split(/\s+/)].some((w) => index.byLatin.has(normalizeLatin(w)));
+    if (!namesBefore) candidates.push({ start: lastSpace + 1, prefix: normalizeLatin(text.slice(lastSpace + 1)) });
+  }
+
+  for (const { start, prefix } of candidates) {
+    if (prefix.length < 2) continue;
+    const rows = rowsByPrefix(index, prefix, limit);
+    if (rows.length === 0) continue;
+    return rows
+      .map(([dex, en, es, ja]): NameSuggestion => {
+        // Se escribe el nombre que entiende la API de ese idioma; en japonés vale
+        // el español porque luego se traduce.
+        const insert = lang === 'en' ? en : es;
+        const other = lang === 'en' ? es : en;
+        return {
+          dex,
+          label: insert,
+          secondary: [...(other !== insert ? [other] : []), ...(lang === 'ja' ? [ja] : [])],
+          text: text.slice(0, start) + insert,
+        };
+      })
+      // Si ya está escrito entero, no hace falta sugerirlo.
+      .filter((s) => normalizeLatin(s.text) !== normalizeLatin(text) || rows.length > 1);
+  }
+  return [];
 }
 
 export function hasLatinLetters(value: string): boolean {
@@ -79,7 +144,8 @@ export interface JapaneseQuery {
  * "mewtwo & mew") a una búsqueda japonesa. Devuelve null si no reconoce ningún Pokémon.
  */
 export async function toJapaneseQuery(name: string): Promise<JapaneseQuery | null> {
-  const { byLatin } = await loadIndex();
+  const index = await loadPokemonNames();
+  const { byLatin } = index;
   const words = name.trim().split(/\s+/);
   const groups: Row[][] = [];
   const mustContain: string[] = [];
@@ -112,13 +178,9 @@ export async function toJapaneseQuery(name: string): Promise<JapaneseQuery | nul
     // de nombre ("pika" → Pikachu). Como mucho 6 especies, para no lanzar demasiadas peticiones.
     const prefix = normalizeLatin(unknown.shift() ?? '');
     if (prefix.length < 3) return null;
-    const rows: Row[] = [];
-    for (const [latin, list] of byLatin) {
-      if (latin.startsWith(prefix)) rows.push(...list);
-    }
-    const unique = [...new Map(rows.map((r) => [r[0], r])).values()].slice(0, 6);
-    if (unique.length === 0) return null;
-    groups.push(unique);
+    const rows = rowsByPrefix(index, prefix, 6);
+    if (rows.length === 0) return null;
+    groups.push(rows);
   }
 
   // Lo que no es un Pokémon ni un modificador se busca tal cual en el nombre ("ex", "V", "GX").
@@ -140,7 +202,7 @@ export interface SpeciesInCard {
  * también "ミュウ" (Mew), pero en "ミュウツー&ミュウGX" sí salgan los dos.
  */
 export async function speciesInJapaneseName(cardName: string): Promise<SpeciesInCard | null> {
-  const { byJaLength } = await loadIndex();
+  const { byJaLength } = await loadPokemonNames();
   let rest = cardName;
   const found: { at: number; row: Row }[] = [];
   for (const row of byJaLength) {

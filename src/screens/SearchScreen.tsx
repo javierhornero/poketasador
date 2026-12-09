@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import CardImage from '../components/CardImage';
 import TopBar from '../components/TopBar';
+import { loadPokemonNames, suggestNames, type NameIndex } from '../lib/pokemonNames';
 import { isLang, LANGS, peekSearch, searchCards, type CardSummary, type Lang } from '../lib/tcgdex';
 
 const HINTS: Record<Lang, string> = {
@@ -60,12 +61,39 @@ export default function SearchScreen() {
   const error = !results ? current?.error : undefined;
   const loading = !!query && !results && !error;
 
-  function submit(e: FormEvent) {
-    e.preventDefault();
-    const q = text.trim();
+  // Autocompletado: la tabla de nombres se carga al abrir la pantalla y las
+  // sugerencias se calculan al escribir. Se ocultan cuando el texto ya es la
+  // búsqueda lanzada (al elegir una sugerencia o pulsar Buscar).
+  const [names, setNames] = useState<NameIndex | null>(null);
+  useEffect(() => {
+    let active = true;
+    loadPokemonNames()
+      .then((index) => active && setNames(index))
+      .catch(() => {}); // sin tabla, simplemente no hay sugerencias
+    return () => {
+      active = false;
+    };
+  }, []);
+  const suggestions = useMemo(
+    () => (names && text.trim() !== query ? suggestNames(names, text, lang) : []),
+    [names, text, query, lang],
+  );
+
+  function runSearch(value: string) {
+    const q = value.trim();
     if (q) setParams({ q, lang }, { replace: true });
     // En el iPhone, quitar el foco cierra el teclado y deja ver los resultados.
     (document.activeElement as HTMLElement | null)?.blur();
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    runSearch(text);
+  }
+
+  function pickSuggestion(value: string) {
+    setText(value);
+    runSearch(value);
   }
 
   function changeLang(next: Lang) {
@@ -91,23 +119,42 @@ export default function SearchScreen() {
         ))}
       </div>
 
-      <form className="search-form" onSubmit={submit} role="search">
-        <input
-          type="search"
-          inputMode="search"
-          enterKeyHint="search"
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          placeholder="Nombre o número"
-          aria-label="Nombre o número de la carta"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-        <button type="submit" className="search-button" disabled={!text.trim()}>
-          Buscar
-        </button>
-      </form>
+      <div className="search-box">
+        <form className="search-form" onSubmit={submit} role="search">
+          <input
+            type="search"
+            inputMode="search"
+            enterKeyHint="search"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="Nombre o número"
+            aria-label="Nombre o número de la carta"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-expanded={suggestions.length > 0}
+            aria-controls="name-suggestions"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <button type="submit" className="search-button" disabled={!text.trim()}>
+            Buscar
+          </button>
+        </form>
+
+        {suggestions.length > 0 && (
+          <ul className="suggestions" id="name-suggestions" role="listbox" aria-label="Sugerencias">
+            {suggestions.map((s) => (
+              <li key={s.dex} role="option" aria-selected={false}>
+                <button type="button" onClick={() => pickSuggestion(s.text)}>
+                  <span className="suggestion-label">{s.label}</span>
+                  {s.secondary.length > 0 && <span className="muted">{s.secondary.join(' · ')}</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       {!query && <p className="muted center">{HINTS[lang]}</p>}
       {loading && <p className="muted center">Buscando…</p>}
