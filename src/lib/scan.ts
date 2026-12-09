@@ -6,6 +6,21 @@ import { isLang, type CardDetail, type Lang, type VariantId } from './tcgdex';
 export const CONDITIONS = ['Mint', 'Near Mint', 'Excellent', 'Good', 'Light Played', 'Played', 'Poor'] as const;
 export type Condition = (typeof CONDITIONS)[number];
 
+/** Empresas de gradeo que se ofrecen. */
+export const GRADERS = [
+  { id: 'PSA', label: 'PSA' },
+  { id: 'BGS', label: 'Beckett (BGS)' },
+] as const;
+export type Grader = (typeof GRADERS)[number]['id'];
+
+/** Notas de 1 a 10, de mayor a menor (las altas son las más habituales). */
+export const GRADES = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1] as const;
+
+export interface Grading {
+  company: Grader;
+  grade: number;
+}
+
 export type ScanMode = 'carta' | 'lote';
 
 export function isScanMode(value: unknown): value is ScanMode {
@@ -21,9 +36,17 @@ export interface ScannedCard {
   /** Idioma de la carta física (informativo: no cambia el precio). */
   language: Lang;
   graded: boolean;
+  /** Empresa y nota de una gradeada. Falta en cartas guardadas antes de existir este dato. */
+  grading?: Grading;
   /** Solo gradeadas: precio puesto a mano, o null si no se ha puesto. */
   manualPrice: number | null;
   scannedAt: string;
+}
+
+/** «PSA 8», o «Gradeada» si no consta la nota; null si no es gradeada. */
+export function gradeLabel(item: Pick<ScannedCard, 'graded' | 'grading'>): string | null {
+  if (!item.graded) return null;
+  return item.grading ? `${item.grading.company} ${item.grading.grade}` : 'Gradeada';
 }
 
 /** Precio que cuenta para el total: la tendencia de su versión, o el manual si es gradeada. */

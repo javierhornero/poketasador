@@ -4,7 +4,7 @@ import LinkButtons from '../components/LinkButtons';
 import TopBar from '../components/TopBar';
 import { useEbayDomain } from '../components/useEbayDomain';
 import { formatDate } from '../lib/format';
-import { itemPrice, type ScannedCard } from '../lib/scan';
+import { gradeLabel, itemPrice, type ScannedCard } from '../lib/scan';
 import { LANGS } from '../lib/tcgdex';
 
 // Resultado del modo carta. La carta llega en el «state» de la navegación (no
@@ -25,7 +25,7 @@ export default function ResultScreen() {
       <article className="card-detail">
         <CardHeader card={card} />
         <p className="item-tags">
-          {[variant?.label, item.condition, language, item.graded ? 'Gradeada' : null].filter(Boolean).join(' · ')}
+          {[variant?.label, item.condition, language, gradeLabel(item)].filter(Boolean).join(' · ')}
         </p>
         <PriceBox
           card={card}

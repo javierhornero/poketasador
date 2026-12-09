@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { formatEuro } from '../lib/format';
 import type { EbayDomain } from '../lib/links';
-import { cardLink, itemPrice, type ScannedCard } from '../lib/scan';
+import { cardLink, gradeLabel, itemPrice, type ScannedCard } from '../lib/scan';
 import { LANGS } from '../lib/tcgdex';
 import CardImage from './CardImage';
 import LinkButtons from './LinkButtons';
@@ -34,7 +34,7 @@ export default function BatchItemRow({ item, ebayDomain, onRemove }: Props) {
             {card.variants.length > 1 && variant && <span>{variant.label}</span>}
             <span>{item.condition}</span>
             <span>{language}</span>
-            {item.graded && <span className="tag-graded">Gradeada</span>}
+            {item.graded && <span className="tag-graded">{gradeLabel(item)}</span>}
           </span>
         </div>
         <span className={`batch-row-price ${price === null ? 'no-price' : ''}`}>

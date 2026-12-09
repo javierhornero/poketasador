@@ -6,9 +6,12 @@ import TopBar from '../components/TopBar';
 import { useCard } from '../components/useCard';
 import { addToBatch, updateInBatch, useBatch } from '../lib/batch';
 import { formatEuro } from '../lib/format';
+import { pricechartingUrl } from '../lib/links';
 import {
   cardLink,
   CONDITIONS,
+  GRADERS,
+  GRADES,
   itemPrice,
   parseEuros,
   scanBackLink,
@@ -16,6 +19,7 @@ import {
   scanLink,
   scanParams,
   type Condition,
+  type Grader,
   type ScanContext,
   type ScannedCard,
 } from '../lib/scan';
@@ -66,14 +70,18 @@ function ConfirmForm({ card, ctx, editing }: FormProps) {
   const [condition, setCondition] = useState<Condition | ''>(editing?.condition ?? '');
   const [language, setLanguage] = useState<Lang>(editing?.language ?? ctx.idioma ?? card.lang);
   const [graded, setGraded] = useState(editing?.graded ?? false);
+  const [company, setCompany] = useState<Grader>(editing?.grading?.company ?? 'PSA');
+  const [grade, setGrade] = useState<number | ''>(editing?.grading?.grade ?? '');
   const [manualPrice, setManualPrice] = useState(editing?.manualPrice != null ? String(editing.manualPrice).replace('.', ',') : '');
   const [saving, setSaving] = useState(false);
 
   const prices = card.variants.find((v) => v.id === variant)?.prices ?? null;
   const priceValid = !graded || !manualPrice.trim() || parseEuros(manualPrice) !== null;
+  // Gradeada: la nota es obligatoria (la empresa ya viene elegida).
+  const canConfirm = !!condition && priceValid && (!graded || grade !== '');
 
   async function confirm() {
-    if (!condition || !priceValid || saving) return;
+    if (!canConfirm || saving) return;
     const item: ScannedCard = {
       uid: editing?.uid ?? crypto.randomUUID(),
       card,
@@ -81,6 +89,7 @@ function ConfirmForm({ card, ctx, editing }: FormProps) {
       condition,
       language,
       graded,
+      ...(graded && grade !== '' && { grading: { company, grade } }),
       manualPrice: graded ? parseEuros(manualPrice) : null,
       scannedAt: editing?.scannedAt ?? new Date().toISOString(),
     };
@@ -138,24 +147,51 @@ function ConfirmForm({ card, ctx, editing }: FormProps) {
 
         <label className="switch-field">
           <input type="checkbox" checked={graded} onChange={(e) => setGraded(e.target.checked)} />
-          <span>Gradeada (PSA, CGC…)</span>
+          <span>Gradeada (PSA o Beckett)</span>
         </label>
 
         {graded && (
-          <label className="field">
-            <span>Precio a mano (€, opcional)</span>
-            <input
-              type="text"
-              inputMode="decimal"
-              className="text-input"
-              placeholder="Ej.: 120"
-              value={manualPrice}
-              onChange={(e) => setManualPrice(e.target.value)}
-            />
-            <small className="muted">
-              Cardmarket no tiene precios de gradeadas. Sin precio a mano, la carta cuenta como «sin precio».
-            </small>
-          </label>
+          <>
+            <div className="field-row">
+              <label className="field">
+                <span>Empresa</span>
+                <select value={company} onChange={(e) => setCompany(e.target.value as Grader)}>
+                  {GRADERS.map((g) => (
+                    <option key={g.id} value={g.id}>{g.label}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="field">
+                <span>Nota *</span>
+                <select value={grade} onChange={(e) => setGrade(Number(e.target.value))} required>
+                  <option value="" disabled>Elige</option>
+                  {GRADES.map((g) => (
+                    <option key={g} value={g}>{g}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            {/* Cardmarket no da precios de gradeadas: PriceCharting tiene la tabla por nota. */}
+            <a className="secondary-button" href={pricechartingUrl(card)} target="_blank" rel="noopener noreferrer">
+              Ver precios {grade !== '' ? `de ${company} ${grade} ` : ''}en PriceCharting ↗
+            </a>
+
+            <label className="field">
+              <span>Precio a mano (€, opcional)</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                className="text-input"
+                placeholder="Ej.: 120"
+                value={manualPrice}
+                onChange={(e) => setManualPrice(e.target.value)}
+              />
+              <small className="muted">
+                Mira el precio en PriceCharting y escríbelo aquí. Sin precio, la carta cuenta como «sin precio».
+              </small>
+            </label>
+          </>
         )}
         {!priceValid && <p className="error-box">El precio no es un número válido.</p>}
       </section>
@@ -164,7 +200,7 @@ function ConfirmForm({ card, ctx, editing }: FormProps) {
         type="button"
         className="primary-button wide"
         onClick={confirm}
-        disabled={!condition || !priceValid || saving}
+        disabled={!canConfirm || saving}
       >
         {editing ? 'Guardar cambios' : ctx.modo === 'lote' ? 'Añadir al lote' : 'Confirmar'}
       </button>

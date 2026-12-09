@@ -561,3 +561,4 @@ a { color: inherit; }
 .history-date { font-weight: 700; }
 .history-row .muted { grid-column: 1; font-size: 0.85rem; }
 .history-amount { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 1.3rem; color: var(--ok); }
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
