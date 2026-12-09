@@ -240,7 +240,27 @@ a { color: inherit; }
   border-radius: var(--radius);
   background: var(--surface);
 }
+.price-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
 .price-label { color: var(--muted); font-size: 0.95rem; }
+.cm-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px; /* tamaño mínimo de toque */
+  padding: 0 16px;
+  border-radius: 12px;
+  background: #1e3a8a;
+  color: #dbeafe;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-decoration: none;
+}
+.cm-button:active { background: #1d4ed8; }
 .price-main { font-size: 2.6rem; font-weight: 800; color: var(--ok); font-variant-numeric: tabular-nums; }
 .price-main.no-price { font-size: 1.8rem; color: var(--muted); }
 .price-rows { display: flex; gap: 12px; width: 100%; margin: 12px 0 0; }

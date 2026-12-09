@@ -3,6 +3,7 @@ import { useParams } from 'react-router';
 import CardImage from '../components/CardImage';
 import TopBar from '../components/TopBar';
 import { formatDate, formatEuro } from '../lib/format';
+import { cardmarketUrl } from '../lib/links';
 import { getCard, isLang, peekCard, type CardDetail, type VariantId } from '../lib/tcgdex';
 
 type Loaded = { key: string; card?: CardDetail; error?: string };
@@ -85,7 +86,20 @@ function CardView({ card }: { card: CardDetail }) {
       )}
 
       <section className="price-box" aria-label="Precio">
-        <span className="price-label">Precio orientativo</span>
+        <div className="price-head">
+          <span className="price-label">Precio orientativo</span>
+          {/* target="_blank": se abre fuera de la app (en el iPhone, en Safari).
+              rel="noopener noreferrer": la página abierta no puede tocar la nuestra. */}
+          <a
+            className="cm-button"
+            href={cardmarketUrl(card)}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={card.cardmarketId ? 'Ver la carta en Cardmarket' : 'Buscar la carta en Cardmarket'}
+          >
+            CM ↗
+          </a>
+        </div>
         <span className={`price-main ${prices?.trend ? '' : 'no-price'}`}>
           {prices?.trend ? formatEuro(prices.trend) : 'Sin precio'}
         </span>

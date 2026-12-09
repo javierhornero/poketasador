@@ -194,6 +194,8 @@ export interface SpeciesInCard {
   dex: number[];
   /** Nombre en español para mostrar: "Charizard", "Mewtwo & Mew". */
   label: string;
+  /** Nombre en inglés, para buscar en tiendas (Cardmarket, eBay usan nombres ingleses). */
+  labelEn: string;
 }
 
 /**
@@ -213,5 +215,9 @@ export async function speciesInJapaneseName(cardName: string): Promise<SpeciesIn
   }
   if (found.length === 0) return null;
   found.sort((a, b) => a.at - b.at); // en el orden en que aparecen en la carta
-  return { dex: found.map((f) => f.row[0]), label: found.map((f) => f.row[2]).join(' & ') };
+  return {
+    dex: found.map((f) => f.row[0]),
+    label: found.map((f) => f.row[2]).join(' & '),
+    labelEn: found.map((f) => f.row[1]).join(' & '),
+  };
 }

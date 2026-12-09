@@ -48,6 +48,8 @@ export interface CardSummary {
   name: string;
   /** Solo cartas japonesas: nombre en español del Pokémon ("Charizard"). */
   nameHint?: string;
+  /** Solo cartas japonesas: nombre en inglés del Pokémon, para buscar en tiendas. */
+  nameEn?: string;
   image?: string;
   setId: string;
   setName: string;
@@ -251,6 +253,7 @@ export async function searchCards(lang: Lang, query: string, signal?: AbortSigna
         localId: card.localId,
         name: card.name,
         nameHint: species?.label,
+        nameEn: species?.labelEn,
         image: card.image,
         setId,
         setName: set?.name ?? setId,
@@ -280,7 +283,11 @@ export async function getCard(lang: Lang, id: string, signal?: AbortSignal): Pro
   if (cached) return cached;
   const card = await getJson<ApiCard>(`/${lang}/cards/${encodeURIComponent(id)}`, signal);
   const detail = toCardDetail(lang, card);
-  if (lang === 'ja') detail.nameHint = (await speciesInJapaneseName(card.name))?.label;
+  if (lang === 'ja') {
+    const species = await speciesInJapaneseName(card.name);
+    detail.nameHint = species?.label;
+    detail.nameEn = species?.labelEn;
+  }
   cardCache.set(`${lang}|${id}`, detail);
   return detail;
 }
