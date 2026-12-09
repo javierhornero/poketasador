@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router';
+import ScrollTopButton from './components/ScrollTopButton';
 import UpdatePrompt from './components/UpdatePrompt';
 import CardScreen from './screens/CardScreen';
 import ConfirmScreen from './screens/ConfirmScreen';
@@ -31,6 +32,7 @@ export default function App() {
         <Route path="/ajustes" element={<SettingsScreen />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      <ScrollTopButton />
       <UpdatePrompt />
     </>
   );
