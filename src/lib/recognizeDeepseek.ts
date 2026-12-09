@@ -14,7 +14,7 @@ const TIMEOUT_MS = 30_000;
 const JSON_INSTRUCTIONS = `
 
 Responde solo con un objeto json con exactamente estos campos, por ejemplo:
-{"is_pokemon_card": true, "language": "en", "name": "Charizard ex", "name_en": "Charizard ex", "number": "006", "total": "165", "set_code": "MEW", "confidence": "high"}`;
+{"is_pokemon_card": true, "language": "en", "name": "Charizard ex", "name_en": "Charizard ex", "number": "006", "total": "165", "set_code": "MEW", "year": "2023", "confidence": "high"}`;
 
 /** fetch con la clave, límite de tiempo y errores traducidos. */
 async function call(apiKey: string, path: string, init: RequestInit, signal?: AbortSignal): Promise<unknown> {

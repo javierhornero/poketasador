@@ -1,10 +1,10 @@
 import { Link } from 'react-router';
-import { useBatch } from '../lib/batch';
+import { batchTotals, useBatch } from '../lib/batch';
 import { scanLink } from '../lib/scan';
 
 export default function Home() {
   const batch = useBatch();
-  const inProgress = batch?.length ?? 0;
+  const inProgress = batchTotals(batch ?? []).count; // copias, no filas
   return (
     <main className="screen home">
       <header className="home-header">
@@ -35,6 +35,7 @@ export default function Home() {
 
       <nav className="home-footer">
         <Link to="/buscar" className="footer-link">Buscar</Link>
+        <Link to="/calculadora" className="footer-link">Calculadora</Link>
         <Link to="/historial" className="footer-link">Historial</Link>
         <Link to="/ajustes" className="footer-link">Ajustes</Link>
       </nav>

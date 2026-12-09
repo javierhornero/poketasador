@@ -6,7 +6,7 @@
 // que lo usan cada vez que cambia.
 import { useSyncExternalStore } from 'react';
 import { getBatch, moveBatchToHistory, saveBatch, saveBatchPercent, type SavedBatch } from './db';
-import { itemPrice, type ScannedCard } from './scan';
+import { itemPrice, itemQuantity, type ScannedCard } from './scan';
 
 let items: ScannedCard[] | undefined; // undefined = aún no se ha leído de IndexedDB
 /** Porcentaje elegido en el resumen; null = aún no se ha elegido (se usa el inicial). */
@@ -73,6 +73,11 @@ export function updateInBatch(item: ScannedCard): Promise<void> {
   return commit((current) => current.map((it) => (it.uid === item.uid ? item : it)));
 }
 
+/** Cambia cuántas copias hay de una carta del lote. */
+export function setQuantityInBatch(uid: string, quantity: number): Promise<void> {
+  return commit((current) => current.map((it) => (it.uid === uid ? { ...it, quantity } : it)));
+}
+
 /** Quita una carta y devuelve dónde estaba, para poder deshacerlo. */
 export async function removeFromBatch(uid: string): Promise<{ item: ScannedCard; index: number } | undefined> {
   let removed: { item: ScannedCard; index: number } | undefined;
@@ -128,14 +133,20 @@ export interface BatchTotals {
   withoutPrice: number;
 }
 
-/** Total del lote: suma de los precios que hay; las cartas sin precio se cuentan aparte. */
+/**
+ * Total del lote: suma de los precios que hay (× copias); las cartas sin precio
+ * se cuentan aparte. Los recuentos son de copias, no de filas.
+ */
 export function batchTotals(list: ScannedCard[]): BatchTotals {
+  let count = 0;
   let total = 0;
   let withoutPrice = 0;
   for (const item of list) {
+    const quantity = itemQuantity(item);
     const price = itemPrice(item);
-    if (price === null) withoutPrice++;
-    else total += price;
+    count += quantity;
+    if (price === null) withoutPrice += quantity;
+    else total += price * quantity;
   }
-  return { count: list.length, total: Math.round(total * 100) / 100, withoutPrice };
+  return { count, total: Math.round(total * 100) / 100, withoutPrice };
 }

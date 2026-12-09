@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { CardHeader, PriceBox, VariantPicker } from '../components/CardParts';
 import GradedLinks from '../components/GradedLinks';
+import QuantityStepper from '../components/QuantityStepper';
 import SimilarCards from '../components/SimilarCards';
 import TopBar from '../components/TopBar';
 import { useCard } from '../components/useCard';
@@ -14,6 +15,7 @@ import {
   GRADERS,
   GRADES,
   itemPrice,
+  itemQuantity,
   parseEuros,
   scanBackLink,
   scanContextFrom,
@@ -74,6 +76,7 @@ function ConfirmForm({ card, ctx, editing }: FormProps) {
   const [company, setCompany] = useState<Grader>(editing?.grading?.company ?? 'PSA');
   const [grade, setGrade] = useState<number | ''>(editing?.grading?.grade ?? '');
   const [manualPrice, setManualPrice] = useState(editing?.manualPrice != null ? String(editing.manualPrice).replace('.', ',') : '');
+  const [quantity, setQuantity] = useState(editing ? itemQuantity(editing) : 1);
   const [saving, setSaving] = useState(false);
   const ebayDomain = useEbayDomain();
 
@@ -93,6 +96,8 @@ function ConfirmForm({ card, ctx, editing }: FormProps) {
       graded,
       ...(graded && grade !== '' && { grading: { company, grade } }),
       manualPrice: graded ? parseEuros(manualPrice) : null,
+      // Copias: solo en el lote (en modo carta se tasa una).
+      ...(ctx.modo === 'lote' && quantity > 1 && { quantity }),
       scannedAt: editing?.scannedAt ?? new Date().toISOString(),
     };
     if (ctx.modo === 'carta') {
@@ -108,7 +113,9 @@ function ConfirmForm({ card, ctx, editing }: FormProps) {
       const price = itemPrice(item);
       navigate(scanLink('lote'), {
         replace: true,
-        state: { added: `${card.name}${price !== null ? ` · ${formatEuro(price)}` : ''}` },
+        state: {
+          added: `${quantity > 1 ? `${quantity} × ` : ''}${card.name}${price !== null ? ` · ${formatEuro(price * quantity)}` : ''}`,
+        },
       });
     }
   }
@@ -128,6 +135,13 @@ function ConfirmForm({ card, ctx, editing }: FormProps) {
       <PriceBox card={card} main={prices?.trend ?? null} />
 
       <section className="confirm-fields">
+        {ctx.modo === 'lote' && (
+          <div className="field">
+            <span>Copias iguales</span>
+            <QuantityStepper value={quantity} onChange={setQuantity} />
+          </div>
+        )}
+
         <label className="field">
           <span>Estado *</span>
           <select value={condition} onChange={(e) => setCondition(e.target.value as Condition)} required>

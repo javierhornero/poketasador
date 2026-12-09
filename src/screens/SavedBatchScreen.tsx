@@ -4,6 +4,7 @@ import BatchItemRow from '../components/BatchItemRow';
 import TopBar from '../components/TopBar';
 import { useEbayDomain } from '../components/useEbayDomain';
 import { deleteSavedBatch, getSavedBatch, type SavedBatch } from '../lib/db';
+import { batchTotals } from '../lib/batch';
 import { formatDateTime, formatEuro, formatWholeEuro } from '../lib/format';
 
 // Un lote del historial: su LISTA en modo lectura (con los enlaces activos).
@@ -18,6 +19,8 @@ export default function SavedBatchScreen() {
   useEffect(() => {
     getSavedBatch(id).then((b) => setBatch(b ?? null));
   }, [id]);
+
+  const count = batch ? batchTotals(batch.items).count : 0;
 
   async function remove() {
     if (!window.confirm('¿Borrar este lote del historial? No se puede deshacer.')) return;
@@ -37,7 +40,7 @@ export default function SavedBatchScreen() {
           <section className="summary-box">
             <span className="muted">{formatDateTime(batch.savedAt)}</span>
             <span className="muted">
-              {batch.items.length} {batch.items.length === 1 ? 'carta' : 'cartas'} · valor de mercado {formatEuro(batch.total)}
+              {count} {count === 1 ? 'carta' : 'cartas'} · valor de mercado {formatEuro(batch.total)}
             </span>
             {batch.withoutPrice > 0 && (
               <span className="muted summary-note">

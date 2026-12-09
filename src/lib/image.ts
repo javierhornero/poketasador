@@ -2,8 +2,11 @@
 // reducir el tamaño. Una imagen más pequeña viaja antes y cuesta menos tokens
 // (≈ ancho × alto / 750 tokens), pero tiene que seguir leyéndose el número de abajo.
 
-/** Lado largo de la imagen enviada: suficiente para leer el número de colección. */
-const MAX_SIDE = 1100;
+/**
+ * Lado largo de la imagen enviada. El número y el código de la expansión son
+ * letra muy pequeña: 1568 px es lo máximo que Claude usa sin reducir la imagen.
+ */
+const MAX_SIDE = 1568;
 const JPEG_QUALITY = 0.85;
 
 export interface PreparedPhoto {

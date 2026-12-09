@@ -1,22 +1,26 @@
 import { Link } from 'react-router';
 import { formatEuro } from '../lib/format';
 import type { EbayDomain } from '../lib/links';
-import { cardLink, gradeLabel, itemPrice, type ScannedCard } from '../lib/scan';
+import { cardLink, gradeLabel, itemPrice, itemQuantity, type ScannedCard } from '../lib/scan';
 import { LANGS } from '../lib/tcgdex';
 import CardImage from './CardImage';
 import LinkButtons from './LinkButtons';
+import QuantityStepper from './QuantityStepper';
 
 interface Props {
   item: ScannedCard;
   ebayDomain: EbayDomain;
   /** Sin esta función no hay editar ni quitar (lotes del historial, solo lectura). */
   onRemove?: (uid: string) => void;
+  /** Cambiar las copias desde la fila (solo en el lote en curso). */
+  onQuantity?: (uid: string, quantity: number) => void;
 }
 
 /** Una fila de la LISTA: la carta, lo elegido al confirmarla, su precio y sus acciones. */
-export default function BatchItemRow({ item, ebayDomain, onRemove }: Props) {
+export default function BatchItemRow({ item, ebayDomain, onRemove, onQuantity }: Props) {
   const { card } = item;
   const price = itemPrice(item);
+  const quantity = itemQuantity(item);
   const variant = card.variants.find((v) => v.id === item.variant);
   const language = LANGS.find((l) => l.id === item.language)?.label ?? item.language;
 
@@ -38,9 +42,23 @@ export default function BatchItemRow({ item, ebayDomain, onRemove }: Props) {
           </span>
         </div>
         <span className={`batch-row-price ${price === null ? 'no-price' : ''}`}>
-          {price === null ? 'Sin precio' : formatEuro(price)}
+          {price === null ? 'Sin precio' : formatEuro(price * quantity)}
+          {quantity > 1 && (
+            <small className="batch-row-unit">
+              {quantity} × {price === null ? '—' : formatEuro(price)}
+            </small>
+          )}
         </span>
       </div>
+
+      {onQuantity ? (
+        <div className="batch-row-quantity">
+          <span className="muted">Copias</span>
+          <QuantityStepper compact value={quantity} onChange={(n) => onQuantity(item.uid, n)} />
+        </div>
+      ) : (
+        quantity > 1 && <span className="muted batch-row-copies">{quantity} copias</span>
+      )}
 
       <div className="batch-row-actions">
         <LinkButtons card={card} graded={item.graded} ebayDomain={ebayDomain} />

@@ -4,9 +4,13 @@
 // resultados. Así se cubren los errores típicos: el nombre impreso no coincide
 // exactamente con el de TCGdex ("Pikachu V" / "Pikachu-V"), el número se lee mal,
 // o la carta española no está en la base de datos española pero sí en la inglesa.
+//
+// Las candidatas se ordenan por las pistas de la expansión leídas en la foto
+// (código impreso, total y año del copyright): así una reimpresión (p. ej. la
+// del 30 aniversario) no se confunde con la original.
 import type { Recognition } from './recognize';
 import { normalizeNumber } from './searchQuery';
-import { searchCards, type CardSummary, type Lang } from './tcgdex';
+import { getSetCodeInfo, searchCards, type CardSummary, type Lang } from './tcgdex';
 
 export interface Identification {
   lang: Lang;
@@ -52,23 +56,66 @@ export async function identify(rec: Recognition, signal?: AbortSignal): Promise<
     // si no, el número seguramente está mal leído y solo estorba.
     const name = l === lang ? searchName : rec.nameEn || rec.name;
     const manualQuery = exact ? [name, number].filter(Boolean).join(' ') : name;
+    const { cards, codeMatches } = await rankBySet(l, results, rec, signal);
+    // Segura: nombre + número coinciden y, o solo hay una carta, o el código de
+    // expansión leído señala exactamente a una de ellas.
+    const unique = results.length === 1 || codeMatches === 1;
     return {
       lang: l,
-      candidates: byTotal(results, rec.total).slice(0, MAX_CANDIDATES),
-      confident: exact && results.length === 1 && rec.confidence !== 'low',
+      candidates: cards.slice(0, MAX_CANDIDATES),
+      confident: exact && unique && rec.confidence !== 'low',
       manualQuery,
     };
   }
   return { lang, candidates: [], confident: false, manualQuery: searchName };
 }
 
+/** Sets que se consultan como mucho para ordenar (cada uno es una petición, luego en caché). */
+const MAX_SETS_TO_CHECK = 12;
+
+/** "PAL EN" → ["PAL", "EN"]; para comparar sin mayúsculas ni signos. */
+function codeTokens(value: string): string[] {
+  return value.toUpperCase().split(/[\s/]+/).map((t) => t.replace(/[^A-Z0-9.-]/g, '')).filter(Boolean);
+}
+
 /**
- * Si el número se leyó mal pero el total no («999/165»), las cartas de una
- * colección con ese total van primero. sort() es estable: el resto del orden se mantiene.
+ * Ordena las candidatas por lo que encaja con la expansión leída:
+ * código impreso (+4), total tras la barra (+2) y año del copyright (+1).
+ * sort() es estable: a igualdad, se mantiene el orden de la búsqueda.
+ * Devuelve también cuántas encajan con el código.
  */
-function byTotal(cards: CardSummary[], total: string): CardSummary[] {
-  if (!total) return cards;
-  const suffix = `/${normalizeNumber(total)}`;
-  const matches = (c: CardSummary) => normalizeNumber(c.printedNumber).endsWith(suffix);
-  return [...cards].sort((a, b) => Number(matches(b)) - Number(matches(a)));
+async function rankBySet(
+  lang: Lang,
+  cards: CardSummary[],
+  rec: Recognition,
+  signal?: AbortSignal,
+): Promise<{ cards: CardSummary[]; codeMatches: number }> {
+  const code = codeTokens(rec.setCode);
+  const year = /^\d{4}$/.test(rec.year) ? Number(rec.year) : null;
+  const total = rec.total ? `/${normalizeNumber(rec.total)}` : null;
+  if (code.length === 0 && year === null && total === null) return { cards, codeMatches: 0 };
+
+  const setIds = [...new Set(cards.map((c) => c.setId))].slice(0, MAX_SETS_TO_CHECK);
+  const infos = new Map(
+    await Promise.all(setIds.map(async (id) => [id, await getSetCodeInfo(lang, id, signal)] as const)),
+  );
+
+  const codeMatch = (c: CardSummary) => {
+    const setCode = infos.get(c.setId)?.code;
+    return !!setCode && code.includes(setCode.toUpperCase());
+  };
+  const score = (c: CardSummary) => {
+    const released = infos.get(c.setId)?.releaseYear;
+    return (
+      (codeMatch(c) ? 4 : 0) +
+      (total && normalizeNumber(c.printedNumber).endsWith(total) ? 2 : 0) +
+      // El copyright suele ser del año de salida o del anterior.
+      (year !== null && released !== undefined && released >= year && released <= year + 1 ? 1 : 0)
+    );
+  };
+  const scores = new Map(cards.map((c) => [c.id, score(c)]));
+  return {
+    cards: [...cards].sort((a, b) => scores.get(b.id)! - scores.get(a.id)!),
+    codeMatches: cards.filter(codeMatch).length,
+  };
 }

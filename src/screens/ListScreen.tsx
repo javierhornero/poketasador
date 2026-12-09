@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import BatchItemRow from '../components/BatchItemRow';
 import TopBar from '../components/TopBar';
 import { useEbayDomain } from '../components/useEbayDomain';
-import { batchTotals, clearBatch, removeFromBatch, restoreToBatch, useBatch } from '../lib/batch';
+import { batchTotals, clearBatch, removeFromBatch, restoreToBatch, setQuantityInBatch, useBatch } from '../lib/batch';
 import { formatEuro } from '../lib/format';
 import { scanLink, type ScannedCard } from '../lib/scan';
 
@@ -66,7 +66,7 @@ export default function ListScreen() {
           ) : (
             <ul className="batch-list">
               {items.map((item) => (
-                <BatchItemRow key={item.uid} item={item} ebayDomain={ebayDomain} onRemove={remove} />
+                <BatchItemRow key={item.uid} item={item} ebayDomain={ebayDomain} onRemove={remove} onQuantity={setQuantityInBatch} />
               ))}
             </ul>
           )}

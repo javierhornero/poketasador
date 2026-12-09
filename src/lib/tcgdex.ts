@@ -160,6 +160,40 @@ function printedNumber(localId: string, official: number | undefined): string {
   return official ? `${localId}/${official}` : localId;
 }
 
+// ---------- Datos de un set (para reconocer la expansión) ----------
+
+export interface SetCodeInfo {
+  /**
+   * Código impreso en las cartas: la abreviatura oficial en inglés/español
+   * ("PAL", "MEW") o, en japonés, el propio id del set ("SV2a").
+   */
+  code?: string;
+  releaseYear?: number;
+}
+
+interface ApiSetDetail {
+  id: string;
+  releaseDate?: string;
+  abbreviation?: { official?: string };
+}
+
+const setCodeCache = new Map<string, Promise<SetCodeInfo>>();
+
+/** Código y año de un set. Si no se puede leer, datos vacíos (no rompe la búsqueda). */
+export function getSetCodeInfo(lang: Lang, setId: string, signal?: AbortSignal): Promise<SetCodeInfo> {
+  const key = `${lang}|${setId}`;
+  let promise = setCodeCache.get(key);
+  if (!promise) {
+    promise = getJson<ApiSetDetail>(`/${lang}/sets/${encodeURIComponent(setId)}`, signal).then((set) => ({
+      code: set.abbreviation?.official ?? (lang === 'ja' ? set.id : undefined),
+      releaseYear: set.releaseDate ? Number(set.releaseDate.slice(0, 4)) : undefined,
+    }));
+    setCodeCache.set(key, promise);
+    promise.catch(() => setCodeCache.delete(key));
+  }
+  return promise.catch(() => ({}));
+}
+
 // ---------- Búsqueda ----------
 
 const searchCache = new Map<string, CardSummary[]>();

@@ -46,6 +46,8 @@ export interface Recognition {
   total: string;
   /** Código de expansión impreso ("SV2a", "PAL"), "" si no hay. */
   setCode: string;
+  /** Año del copyright impreso abajo («©2023 Pokémon» → "2023"), "" si no se lee. */
+  year: string;
   confidence: 'high' | 'medium' | 'low';
 }
 
@@ -65,7 +67,8 @@ Lee los datos impresos en la carta, tal como aparecen:
 - name: el nombre de la carta en su idioma y alfabeto originales, con sufijos como "ex", "V", "VMAX", "GX" ("Charizard ex", "リザードンex", "Investigación de Profesores").
 - name_en: el nombre oficial en inglés de esa carta, si lo conoces; si no, repite name.
 - number y total: el número de colección, normalmente abajo a la izquierda o derecha, con forma "025/198". number es lo que va antes de la barra, con sus ceros y letras ("025", "TG05", "GG01"); total lo que va después ("198", "S-P"). Si no hay barra, total vacío.
-- set_code: el código de expansión impreso junto al número ("SV2a", "PAL", "OBF"), o vacío.
+- set_code: el código de la expansión, MUY importante para distinguir reimpresiones de la misma carta. En cartas inglesas y españolas modernas va abajo a la izquierda, junto a la letra de regulación y el idioma: "G PAL EN 012/193" → "PAL"; "H MEW ES" → "MEW". En japonesas va junto al número: "SV2a", "s12a", "SV-P". Solo el código, sin la letra de regulación ni el idioma. Si la carta no lleva código (cartas antiguas), vacío.
+- year: el año del copyright de la línea más pequeña de abajo ("©2023 Pokémon / Nintendo…" → "2023"). Si hay varios años, el más reciente. Vacío si no se lee.
 - language: "en" inglés, "es" español, "ja" japonés, "other" cualquier otro. Fíjate en los textos de reglas (HP/PS, Weakness/Debilidad, Retreat/Retirada, japonés).
 
 confidence: "high" si has leído con claridad nombre y número; "medium" si alguno es dudoso; "low" si la foto está borrosa, cortada o no se lee.
@@ -85,6 +88,7 @@ export function recognitionSchema(z: typeof Zod) {
     number: z.string(),
     total: z.string(),
     set_code: z.string(),
+    year: z.string(),
     confidence: z.enum(['high', 'medium', 'low']),
   });
 }
@@ -100,6 +104,7 @@ export function toRecognition(out: RecognitionOutput): Recognition {
     number: out.number.trim(),
     total: out.total.trim(),
     setCode: out.set_code.trim(),
+    year: out.year.trim(),
     confidence: out.confidence,
   };
 }

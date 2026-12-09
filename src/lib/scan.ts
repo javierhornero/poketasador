@@ -38,6 +38,8 @@ export interface ScannedCard {
   graded: boolean;
   /** Empresa y nota de una gradeada. Falta en cartas guardadas antes de existir este dato. */
   grading?: Grading;
+  /** Copias iguales de esta carta en el lote. Falta (= 1) en cartas guardadas antes de existir. */
+  quantity?: number;
   /** Solo gradeadas: precio puesto a mano, o null si no se ha puesto. */
   manualPrice: number | null;
   scannedAt: string;
@@ -49,7 +51,13 @@ export function gradeLabel(item: Pick<ScannedCard, 'graded' | 'grading'>): strin
   return item.grading ? `${item.grading.company} ${item.grading.grade}` : 'Gradeada';
 }
 
-/** Precio que cuenta para el total: la tendencia de su versión, o el manual si es gradeada. */
+export const MAX_QUANTITY = 99;
+
+export function itemQuantity(item: Pick<ScannedCard, 'quantity'>): number {
+  return item.quantity ?? 1;
+}
+
+/** Precio de UNA copia que cuenta para el total: la tendencia de su versión, o el manual si es gradeada. */
 export function itemPrice(item: ScannedCard): number | null {
   if (item.graded) return item.manualPrice;
   return item.card.variants.find((v) => v.id === item.variant)?.prices?.trend ?? null;
