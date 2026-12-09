@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#12151c"/>
+  <!-- marco de escaneo -->
+  <g fill="none" stroke="#7dd3fc" stroke-width="22" stroke-linecap="round">
+    <path d="M96 168V112q0-16 16-16h56"/>
+    <path d="M344 96h56q16 0 16 16v56"/>
+    <path d="M416 344v56q0 16-16 16h-56"/>
+    <path d="M168 416h-56q-16 0-16-16v-56"/>
+  </g>
+  <!-- carta -->
+  <g transform="rotate(-8 256 256)">
+    <rect x="166" y="126" width="180" height="252" rx="18" fill="#f5c542"/>
+    <rect x="184" y="146" width="144" height="110" rx="8" fill="#3b82f6"/>
+    <rect x="184" y="272" width="144" height="14" rx="7" fill="#b8901f"/>
+    <rect x="184" y="298" width="104" height="14" rx="7" fill="#b8901f"/>
+  </g>
+  <!-- moneda con símbolo de euro dibujado -->
+  <circle cx="352" cy="352" r="72" fill="#22c55e" stroke="#12151c" stroke-width="12"/>
+  <g fill="none" stroke="#12151c" stroke-width="14" stroke-linecap="round">
+    <path d="M384 318a42 42 0 1 0 0 68"/>
+    <path d="M314 340h52M314 364h52"/>
+  </g>
+</svg>

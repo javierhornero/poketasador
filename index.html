@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- viewport-fit=cover: la app ocupa también la zona de la muesca/isla dinámica;
+         el CSS usa env(safe-area-inset-*) para no tapar nada. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>PokéTasador</title>
+    <meta name="description" content="Identifica cartas Pokémon con una foto y tasa lotes con precios de Cardmarket." />
+    <meta name="theme-color" content="#12151c" />
+
+    <link rel="icon" href="/poketasador/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/poketasador/favicon.svg" type="image/svg+xml" />
+
+    <!-- iOS: Safari no usa los iconos del manifest; necesita apple-touch-icon. -->
+    <link rel="apple-touch-icon" href="/poketasador/apple-touch-icon-180x180.png" />
+    <!-- iOS: abrir a pantalla completa (sin barra de Safari) al lanzarla desde el inicio. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="PokéTasador" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
