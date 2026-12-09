@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import ApiKeyForm from '../components/ApiKeyForm';
+import AppUpdateSection from '../components/AppUpdateSection';
 import TopBar from '../components/TopBar';
 import { deleteSetting, getSetting, setSetting } from '../lib/db';
 import { loadProvider } from '../lib/providerSettings';
@@ -47,6 +48,8 @@ export default function SettingsScreen() {
           </>
         )}
       </section>
+
+      <AppUpdateSection />
     </main>
   );
 }

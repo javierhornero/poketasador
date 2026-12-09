@@ -7,6 +7,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 const BASE = '/poketasador/';
 
 export default defineConfig({
+  // Fecha de compilación, para enseñar la versión en Ajustes.
+  define: { __BUILD_DATE__: JSON.stringify(new Date().toISOString()) },
   base: BASE,
   plugins: [
     react(),
