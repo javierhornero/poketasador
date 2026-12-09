@@ -35,9 +35,16 @@ export function cardmarketUrl(card: CardDetail): string {
 
 export type EbayDomain = 'ebay.com' | 'ebay.es';
 
-/** Búsqueda en eBay limitada a ventas completadas (precios a los que se ha vendido de verdad). */
-export function ebayUrl(card: CardDetail, domain: EbayDomain): string {
-  const query = new URLSearchParams({ _nkw: searchText(card), LH_Sold: '1', LH_Complete: '1' });
+/**
+ * Búsqueda en eBay limitada a ventas completadas (precios a los que se ha vendido
+ * de verdad). `extra` se añade a la búsqueda, p. ej. «PSA 8» para la gradeada.
+ */
+export function ebayUrl(card: CardDetail, domain: EbayDomain, extra = ''): string {
+  const query = new URLSearchParams({
+    _nkw: [searchText(card), extra].filter(Boolean).join(' '),
+    LH_Sold: '1',
+    LH_Complete: '1',
+  });
   return `https://www.${domain}/sch/i.html?${query}`;
 }
 

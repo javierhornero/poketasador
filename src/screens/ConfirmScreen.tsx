@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router';
 import { CardHeader, PriceBox, VariantPicker } from '../components/CardParts';
+import GradedLinks from '../components/GradedLinks';
 import SimilarCards from '../components/SimilarCards';
 import TopBar from '../components/TopBar';
 import { useCard } from '../components/useCard';
+import { useEbayDomain } from '../components/useEbayDomain';
 import { addToBatch, updateInBatch, useBatch } from '../lib/batch';
 import { formatEuro } from '../lib/format';
-import { pricechartingUrl } from '../lib/links';
 import {
   cardLink,
   CONDITIONS,
@@ -74,6 +75,7 @@ function ConfirmForm({ card, ctx, editing }: FormProps) {
   const [grade, setGrade] = useState<number | ''>(editing?.grading?.grade ?? '');
   const [manualPrice, setManualPrice] = useState(editing?.manualPrice != null ? String(editing.manualPrice).replace('.', ',') : '');
   const [saving, setSaving] = useState(false);
+  const ebayDomain = useEbayDomain();
 
   const prices = card.variants.find((v) => v.id === variant)?.prices ?? null;
   const priceValid = !graded || !manualPrice.trim() || parseEuros(manualPrice) !== null;
@@ -172,10 +174,7 @@ function ConfirmForm({ card, ctx, editing }: FormProps) {
               </label>
             </div>
 
-            {/* Cardmarket no da precios de gradeadas: PriceCharting tiene la tabla por nota. */}
-            <a className="secondary-button" href={pricechartingUrl(card)} target="_blank" rel="noopener noreferrer">
-              Ver precios {grade !== '' ? `de ${company} ${grade} ` : ''}en PriceCharting ↗
-            </a>
+            <GradedLinks card={card} company={company} grade={grade === '' ? null : grade} ebayDomain={ebayDomain} />
 
             <label className="field">
               <span>Precio a mano (€, opcional)</span>
@@ -188,7 +187,7 @@ function ConfirmForm({ card, ctx, editing }: FormProps) {
                 onChange={(e) => setManualPrice(e.target.value)}
               />
               <small className="muted">
-                Mira el precio en PriceCharting y escríbelo aquí. Sin precio, la carta cuenta como «sin precio».
+                Mira el precio en PriceCharting o eBay y escríbelo aquí. Sin precio, la carta cuenta como «sin precio».
               </small>
             </label>
           </>
