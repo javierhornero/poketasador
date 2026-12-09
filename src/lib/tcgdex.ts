@@ -1,5 +1,6 @@
 // Cliente de la API de TCGdex (https://tcgdex.dev). Gratuita, sin clave y con CORS
 // abierto, así que se llama directamente desde el navegador.
+import { hasLatinLetters, speciesInJapaneseName, toJapaneseQuery, type JapaneseQuery } from './pokemonNames';
 import { normalizeNumber, parseQuery } from './searchQuery';
 
 const API = 'https://api.tcgdex.net/v2';
@@ -45,6 +46,8 @@ export interface CardSummary {
   lang: Lang;
   localId: string;
   name: string;
+  /** Solo cartas japonesas: nombre en español del Pokémon ("Charizard"). */
+  nameHint?: string;
   image?: string;
   setId: string;
   setName: string;
@@ -172,21 +175,51 @@ export async function searchCards(lang: Lang, query: string, signal?: AbortSigna
   const { name, number, total } = parseQuery(query);
   if (!name && !number) return [];
 
+  // Cartas japonesas buscadas con el nombre en español o inglés ("charizard ex"):
+  // se traduce a los nombres japoneses de los Pokémon que encajan.
+  let japanese: JapaneseQuery | null = null;
+  if (lang === 'ja' && name && hasLatinLetters(name)) {
+    japanese = await toJapaneseQuery(name);
+    if (!japanese) return [];
+  }
+  // A la API se le pide el primer Pokémon; el resto de condiciones se filtran aquí.
+  const apiNames: (string | undefined)[] = japanese
+    ? japanese.groups[0].map((s) => s.ja)
+    : [name || undefined];
+
   // Los filtros de TCGdex buscan «contiene»: name=pika encuentra «Pikachu V».
   // El número se manda sin ceros a la izquierda ("025" → "25") para que encuentre
   // tanto "025" como "25", y luego se compara exacto aquí.
-  const params = new URLSearchParams();
-  if (name) params.set('name', name);
-  if (number) params.set('localId', /^\d+$/.test(number) ? String(Number(number)) : number);
+  const localId = number && (/^\d+$/.test(number) ? String(Number(number)) : number);
+  const requests = apiNames.map((apiName) => {
+    const params = new URLSearchParams();
+    if (apiName) params.set('name', apiName);
+    if (localId) params.set('localId', localId);
+    return getJson<ApiCardBrief[]>(`/${lang}/cards?${params}`, signal);
+  });
 
-  const [index, cards] = await Promise.all([
-    getSetIndex(lang),
-    getJson<ApiCardBrief[]>(`/${lang}/cards?${params}`, signal),
-  ]);
+  const [index, ...lists] = await Promise.all([getSetIndex(lang), ...requests]);
+  // Con varios nombres pedidos, una carta puede venir repetida ("リザードン&テールナーGX").
+  const cards = [...new Map(lists.flat().map((c) => [c.id, c])).values()];
 
-  let results = cards
-    .map((card) => ({ card, setId: setIdOf(card) }))
-    .filter(({ setId }) => !index.excluded.has(setId));
+  let results = await Promise.all(
+    cards
+      .map((card) => ({ card, setId: setIdOf(card) }))
+      .filter(({ setId }) => !index.excluded.has(setId))
+      .map(async (r) => ({ ...r, species: lang === 'ja' ? await speciesInJapaneseName(r.card.name) : null })),
+  );
+
+  if (japanese) {
+    // Solo las cartas de esos Pokémon: "mew" no debe traer a Mewtwo (ミュウツー contiene ミュウ),
+    // y "mewtwo & mew" exige los dos.
+    const groups = japanese.groups.map((g) => new Set(g.map((s) => s.dex)));
+    const extras = japanese.mustContain.map(compact);
+    results = results.filter(
+      ({ card, species }) =>
+        groups.every((g) => species?.dex.some((d) => g.has(d))) &&
+        extras.every((x) => compact(card.name).includes(x)),
+    );
+  }
 
   if (number) {
     const wanted = normalizeNumber(number);
@@ -210,13 +243,14 @@ export async function searchCards(lang: Lang, query: string, signal?: AbortSigna
       const orderB = index.sets.get(b.setId)?.order ?? Infinity;
       return orderA - orderB || a.card.localId.localeCompare(b.card.localId, undefined, { numeric: true });
     })
-    .map(({ card, setId }): CardSummary => {
+    .map(({ card, setId, species }): CardSummary => {
       const set = index.sets.get(setId);
       return {
         id: card.id,
         lang,
         localId: card.localId,
         name: card.name,
+        nameHint: species?.label,
         image: card.image,
         setId,
         setName: set?.name ?? setId,
@@ -226,6 +260,11 @@ export async function searchCards(lang: Lang, query: string, signal?: AbortSigna
 
   searchCache.set(searchKey(lang, query), summaries);
   return summaries;
+}
+
+/** Para comparar fragmentos de nombre: sin espacios y en minúsculas ("ガラル バリヤード"). */
+function compact(value: string): string {
+  return value.replace(/\s+/g, '').toLowerCase();
 }
 
 // ---------- Ficha de una carta ----------
@@ -241,6 +280,7 @@ export async function getCard(lang: Lang, id: string, signal?: AbortSignal): Pro
   if (cached) return cached;
   const card = await getJson<ApiCard>(`/${lang}/cards/${encodeURIComponent(id)}`, signal);
   const detail = toCardDetail(lang, card);
+  if (lang === 'ja') detail.nameHint = (await speciesInJapaneseName(card.name))?.label;
   cardCache.set(`${lang}|${id}`, detail);
   return detail;
 }

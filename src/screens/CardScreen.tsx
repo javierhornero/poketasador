@@ -60,6 +60,7 @@ function CardView({ card }: { card: CardDetail }) {
 
       <header className="card-detail-header">
         <h2>{card.name}</h2>
+        {card.nameHint && <p className="name-hint">{card.nameHint}</p>}
         <p className="muted">
           {card.setName} · {card.printedNumber}
           {card.rarity && <> · {card.rarity}</>}

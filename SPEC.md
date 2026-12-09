@@ -172,6 +172,7 @@ Todo se guarda en IndexedDB en el propio iPhone.
 ### Verificado (9-12-2026, con llamadas reales a TCGdex)
 
 - **Cartas japonesas:** TCGdex tiene precio de Cardmarket para las japonesas desde Sol y Luna hasta los sets de 2026; las anteriores a 2004 no tienen precio («sin precio» + enlaces). Solo ~30 % de las japonesas tiene imagen (faltan Sol y Luna y la era Mega). Si no hay imagen se muestra un recuadro con nombre y número (no hay forma fiable de relacionar una carta japonesa con su equivalente inglesa, y mostrar otra carta confundiría). Los sets japoneses tienen IDs propios (`SV2a`, `S12a`), no traducibles a los ingleses: el reconocimiento debe leer el nombre en japonés y el código de set impreso.
+- **Búsqueda manual de japonesas:** el usuario no sabe japonés, así que escribe el nombre del Pokémon en español o inglés y la app lo traduce con una tabla de nombres (PokéAPI, `src/data/pokemon-names.json`). En los resultados japoneses se muestra el nombre en español debajo del japonés. Entrenadores, objetos y energías no se traducen: se buscan por número.
 - **Español:** mismo ID y mismo precio que la inglesa; cambian nombre de set e imagen.
 - **Ficha de Cardmarket:** TCGdex da `pricing.cardmarket.idProduct`. La URL `https://www.cardmarket.com/en/Pokemon/Products?idProduct={idProduct}` abre la ficha (comprobado a mano). Si no hay `idProduct`, se usa la búsqueda.
 - **Reglas de datos:**

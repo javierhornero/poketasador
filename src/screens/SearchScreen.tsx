@@ -7,7 +7,13 @@ import { isLang, LANGS, peekSearch, searchCards, type CardSummary, type Lang } f
 const HINTS: Record<Lang, string> = {
   en: 'Ej.: pikachu · charizard 4/102 · 025/198',
   es: 'Ej.: pikachu · charizard 4/102 · 025/198',
-  ja: 'Ej.: ピカチュウ · 025/165 · 001/S-P',
+  ja: 'Escribe el Pokémon en español o inglés. Ej.: pikachu · charizard ex · mega gengar · 025/165',
+};
+
+const NO_RESULTS: Record<Lang, string> = {
+  en: 'No hay cartas que coincidan. Prueba con otro nombre, otro idioma o solo el número.',
+  es: 'No hay cartas que coincidan. Prueba con otro nombre, otro idioma o solo el número.',
+  ja: 'No hay cartas que coincidan. Los nombres que se traducen son solo de Pokémon: entrenadores, objetos y energías búscalos por número (025/165).',
 };
 
 type Loaded = { key: string; results?: CardSummary[]; error?: string };
@@ -107,7 +113,7 @@ export default function SearchScreen() {
       {loading && <p className="muted center">Buscando…</p>}
       {error && <p className="error-box">{error}</p>}
       {results && results.length === 0 && (
-        <p className="muted center">No hay cartas que coincidan. Prueba con otro nombre, otro idioma o solo el número.</p>
+        <p className="muted center">{NO_RESULTS[lang]}</p>
       )}
 
       {results && results.length > 0 && (
@@ -122,6 +128,7 @@ export default function SearchScreen() {
                   <CardImage key={card.image} image={card.image} quality="low" name={card.name} number={card.printedNumber} className="thumb" />
                   <span className="result-text">
                     <span className="result-name">{card.name}</span>
+                    {card.nameHint && <span className="name-hint">{card.nameHint}</span>}
                     <span className="muted">{card.setName}</span>
                     <span className="muted">{card.printedNumber}</span>
                   </span>

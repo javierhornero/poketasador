@@ -16,7 +16,10 @@ npm run dev       # servidor de desarrollo en http://localhost:5173/poketasador/
 npm run build     # compila a dist/ (comprueba tipos antes)
 npm run preview   # sirve dist/ en http://localhost:4173/poketasador/ (con service worker)
 npm run icons     # regenera los PNG de iconos a partir de public/favicon.svg
+npm run names     # regenera src/data/pokemon-names.json (nombres EN/ES/JA, desde PokéAPI)
 ```
+
+`pokemon-names.json` permite buscar cartas japonesas escribiendo el nombre del Pokémon en español o inglés. Conviene regenerarlo cuando salgan Pokémon nuevos.
 
 El service worker solo funciona con `npm run build` + `npm run preview`, no con `npm run dev`.
 

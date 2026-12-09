@@ -168,6 +168,8 @@ a { color: inherit; }
 .result-row:active { background: var(--surface-2); }
 .result-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .result-name { font-weight: 700; font-size: 1.05rem; }
+.name-hint { color: var(--accent); font-weight: 600; }
+.card-detail-header .name-hint { margin: 4px 0 0; font-size: 1.1rem; }
 
 /* ---------- Imagen de carta (proporción real 63 × 88 mm) ---------- */
 .card-image { display: block; aspect-ratio: 63 / 88; border-radius: 4.5% / 3.2%; object-fit: cover; }
