@@ -617,7 +617,7 @@ a { color: inherit; }
 .graded-links > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 /* ---------- En vivo ---------- */
-.big-button.live { background: var(--ok); color: #04210f; }
+.big-button.go-live { background: var(--ok); color: #04210f; }
 .live { position: fixed; inset: 0; background: #000; overflow: hidden; }
 .live-view, .live-view video, .live-borders { position: absolute; inset: 0; width: 100%; height: 100%; }
 .live-view video { object-fit: cover; display: block; }
