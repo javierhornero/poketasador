@@ -6,3 +6,8 @@ dev-dist
 .env.*
 .DS_Store
 .claude/settings.local.json
+
+# Herramientas de reconocimiento (entorno, imágenes y datos de entrenamiento)
+tools/.venv
+tools/cache
+__pycache__

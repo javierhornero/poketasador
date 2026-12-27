@@ -1,0 +1,29 @@
+{
+ "version": "6af47ce362",
+ "archivos": {
+  "cartas": {
+   "archivo": "cartas-76452f12d7.json",
+   "bytes": 76230
+  },
+  "huellas": {
+   "archivo": "huellas-c233f863f1.bin",
+   "bytes": 151296
+  },
+  "detector": {
+   "archivo": "detector-3a859bc3b0.onnx",
+   "bytes": 4005074
+  },
+  "refinador": {
+   "archivo": "refinador-d01442a5ec.onnx",
+   "bytes": 4035106
+  },
+  "huella": {
+   "archivo": "huella-2f1e5b04b9.onnx",
+   "bytes": 14825105
+  },
+  "idioma": {
+   "archivo": "idioma-0e834a4b86.onnx",
+   "bytes": 807498
+  }
+ }
+}

@@ -10,6 +10,8 @@ export default defineConfig({
   // Fecha de compilación, para enseñar la versión en Ajustes.
   define: { __BUILD_DATE__: JSON.stringify(new Date().toISOString()) },
   base: BASE,
+  // El worker del modo en vivo carga el motor que toque con import().
+  worker: { format: 'es' },
   plugins: [
     react(),
     VitePWA({
@@ -47,6 +49,13 @@ export default defineConfig({
         // caché se usa sin ir a la red. Se limita para no llenar el iPhone.
         // Los datos y precios de la API NO se cachean: siempre van a la red.
         runtimeCaching: [
+          {
+            // Motor de reconocimiento (varios MB): se guarda la primera vez que se usa.
+            // Las huellas y los modelos los guarda la propia app (src/vivo/descarga.ts).
+            urlPattern: ({ url }) => url.origin === self.location.origin && url.pathname.endsWith('.wasm'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'motor-reconocimiento', expiration: { maxEntries: 3 }, cacheableResponse: { statuses: [200] } },
+          },
           {
             urlPattern: ({ url }) => url.origin === 'https://assets.tcgdex.net',
             handler: 'CacheFirst',

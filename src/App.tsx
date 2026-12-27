@@ -5,6 +5,7 @@ import CardScreen from './screens/CardScreen';
 import ConfirmScreen from './screens/ConfirmScreen';
 import HistoryScreen from './screens/HistoryScreen';
 import Home from './screens/Home';
+import LiveScreen from './screens/LiveScreen';
 import ListScreen from './screens/ListScreen';
 import ResultScreen from './screens/ResultScreen';
 import SavedBatchScreen from './screens/SavedBatchScreen';
@@ -19,6 +20,7 @@ export default function App() {
     <>
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/en-vivo" element={<LiveScreen />} />
         <Route path="/escanear" element={<ScanScreen />} />
         <Route path="/confirmar/:lang/:id" element={<ConfirmScreen />} />
         <Route path="/resultado" element={<ResultScreen />} />

@@ -6,6 +6,17 @@ PWA personal para iPhone que identifica cartas Pokémon con una foto y muestra s
 
 La especificación completa está en [SPEC.md](SPEC.md).
 
+## Modo en vivo (fase 1, de prueba)
+
+Al pulsar **En vivo** y apuntar con la cámara sale el precio encima de todas las cartas a la vez, sin hacer fotos. El iPhone las reconoce él solo; internet solo se usa para descargar las huellas (una vez) y los precios.
+
+- De momento reconoce **151** y **Llamas Obsidianas** en español, inglés y japonés. Las demás salen como `?`.
+- El idioma se detecta en cada carta. Si no está claro sale `¿ES/EN?`: acércate o elígelo tocando.
+- `≈` indica un precio provisional de Cardmarket para todos los idiomas juntos. El japonés es el suyo propio.
+- **Prueba** (arriba a la derecha) permite marcar aciertos, ver la velocidad y copiar un informe.
+
+Especificación: [SPEC-MODO-EN-VIVO.md](SPEC-MODO-EN-VIVO.md). Cómo se generan las huellas: [tools/README.md](tools/README.md).
+
 ## Desarrollo en el PC
 
 Requisitos: Node.js 26 o superior.

@@ -23,6 +23,27 @@ export interface Settings {
   ebayDomain: 'ebay.com' | 'ebay.es';
   /** Porcentaje con el que empieza la barra del resumen (0–100). */
   initialPercent: number;
+  /** Desde cuántos euros una carta sale en verde en el modo en vivo. */
+  goodCardFrom: number;
+  /** Modo de prueba del modo en vivo: marcar aciertos y ver medidas. */
+  liveTest: boolean;
+  /** Con qué se ejecuta el reconocimiento en vivo. */
+  liveEngine: 'wasm' | 'webgpu';
+}
+
+/** Último precio conocido de una carta, para enseñarlo al instante y sin conexión. */
+export interface StoredPrice {
+  /** Precio de la versión estándar y de la reverse (null = sin precio). */
+  main: number | null;
+  reverse: number | null;
+  /** Qué dato es: la media de 30 días o, si falta, la tendencia. */
+  kind: 'avg30' | 'trend';
+  /** true = el precio no distingue idioma (español e inglés comparten producto en Cardmarket). */
+  allLanguages: boolean;
+  /** Fecha ISO del precio en Cardmarket. */
+  updated?: string;
+  /** Cuándo se descargó (ms). */
+  fetchedAt: number;
 }
 
 /** Un lote guardado en el historial. Los precios son los del día en que se escaneó. */
@@ -48,10 +69,12 @@ interface PokeTasadorDB extends DBSchema {
   batch: { key: 'current' | 'percent'; value: ScannedCard[] | number };
   /** Lotes guardados, con índice por fecha para listarlos en orden. */
   history: { key: string; value: SavedBatch; indexes: { savedAt: string } };
+  /** Precios del modo en vivo. Clave: "idioma|id". */
+  prices: { key: string; value: StoredPrice };
 }
 
 const DB_NAME = 'poketasador';
-const DB_VERSION = 3;
+const DB_VERSION = 4;
 
 let dbPromise: Promise<IDBPDatabase<PokeTasadorDB>> | undefined;
 
@@ -61,6 +84,7 @@ function db(): Promise<IDBPDatabase<PokeTasadorDB>> {
       if (oldVersion < 1) database.createObjectStore('settings');
       if (oldVersion < 2) database.createObjectStore('batch');
       if (oldVersion < 3) database.createObjectStore('history', { keyPath: 'id' }).createIndex('savedAt', 'savedAt');
+      if (oldVersion < 4) database.createObjectStore('prices');
     },
     // Si otra pestaña con una versión más nueva de la app necesita actualizar la
     // base de datos, se cierra la conexión de esta para no bloquearla.
@@ -145,4 +169,14 @@ export async function getSavedBatch(id: string): Promise<SavedBatch | undefined>
 
 export async function deleteSavedBatch(id: string): Promise<void> {
   await (await db()).delete('history', id);
+}
+
+export async function getStoredPrices(): Promise<Map<string, StoredPrice>> {
+  const tx = (await db()).transaction('prices');
+  const [keys, values] = await Promise.all([tx.store.getAllKeys(), tx.store.getAll()]);
+  return new Map(keys.map((k, i) => [k, values[i]]));
+}
+
+export async function putStoredPrice(key: string, value: StoredPrice): Promise<void> {
+  await (await db()).put('prices', value, key);
 }

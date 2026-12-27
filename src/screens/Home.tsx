@@ -14,6 +14,10 @@ export default function Home() {
       </header>
 
       <nav className="home-modes">
+        <Link to="/en-vivo" className="big-button live">
+          <span className="big-button-title">En vivo</span>
+          <span className="big-button-sub">Apunta y ve el precio de todas las cartas</span>
+        </Link>
         <Link to={scanLink('carta')} className="big-button primary">
           <span className="big-button-title">Modo carta</span>
           <span className="big-button-sub">Tasa una carta suelta</span>

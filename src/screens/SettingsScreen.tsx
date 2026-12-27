@@ -3,6 +3,7 @@ import ApiKeyForm from '../components/ApiKeyForm';
 import AppUpdateSection from '../components/AppUpdateSection';
 import EbayDomainSection from '../components/EbayDomainSection';
 import InitialPercentSection from '../components/InitialPercentSection';
+import LiveSection from '../components/LiveSection';
 import TopBar from '../components/TopBar';
 import { deleteSetting, getSetting, setSetting } from '../lib/db';
 import { loadProvider } from '../lib/providerSettings';
@@ -53,6 +54,7 @@ export default function SettingsScreen() {
 
       <EbayDomainSection />
       <InitialPercentSection />
+      <LiveSection />
       <AppUpdateSection />
     </main>
   );

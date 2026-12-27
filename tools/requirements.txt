@@ -1,0 +1,7 @@
+timm
+onnx
+onnxruntime
+onnxscript
+opencv-python-headless
+numpy
+requests
