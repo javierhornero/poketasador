@@ -72,4 +72,4 @@ export type DelWorker =
   | { tipo: 'listo'; motor: Motor; indice: Indice; version: string; /** El worker no puede leer ImageBitmap. */ sinLienzo: boolean }
   | { tipo: 'error'; mensaje: string }
   /** Resultado de un fotograma. `libre`: el worker puede recibir otro. */
-  | { tipo: 'pistas'; pistas: Pista[]; t: number; ancho: number; alto: number; tiempos: Tiempos | null; libre: boolean };
+  | { tipo: 'pistas'; pistas: Pista[]; t: number; ancho: number; alto: number; tiempos: Tiempos | null; libre: boolean; /** Todo decidido: se puede ir más despacio. */ tranquilo: boolean };

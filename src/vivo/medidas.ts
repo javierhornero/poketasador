@@ -5,12 +5,14 @@ import type { Pista, Tiempos } from './tipos';
 export type Marca = 'bien' | 'carta-mal' | 'idioma-mal' | 'candidata' | 'sin-candidata';
 
 export interface Nota {
+  /** Carta seguida en pantalla: volver a marcarla sustituye la marca anterior. */
+  pista: number;
   marca: Marca;
   estado: Pista['estado'];
   carta: string;
   idioma: Lang | null;
-  /** Idioma correcto, si se corrigió. */
-  real?: Lang;
+  /** Idioma o carta correctos, si se indicaron. */
+  real?: string;
   parecido: number;
   margen: number;
   confianzaIdioma: number;
@@ -23,6 +25,8 @@ export class Medidas {
   private inicio = performance.now();
   private ciclos: number[] = [];
   private detectar: number[] = [];
+  /** Primeras medidas de la sesión, para ver si el móvil se va frenando. */
+  private detectarInicio: number[] = [];
   private porCarta: number[] = [];
   private pantalla: number[] = [];
   private seguras = new Map<number, number>();
@@ -34,7 +38,18 @@ export class Medidas {
   ciclo(ms: number, t: Tiempos): void {
     guardar(this.ciclos, ms);
     guardar(this.detectar, t.detectar);
+    if (this.detectarInicio.length < 100) this.detectarInicio.push(t.detectar);
     if (t.cartas) guardar(this.porCarta, (t.recortar + t.huella + t.idioma) / t.cartas);
+  }
+
+  /** Marca de una carta que está en pantalla, si ya se ha marcado. */
+  notaDe(p: Pista, carta: string): Nota | undefined {
+    return this.notas.find((n) => n.pista === p.id && n.carta === carta);
+  }
+
+  anotar(n: Nota): void {
+    this.notas = this.notas.filter((x) => x.pista !== n.pista || x.carta !== n.carta);
+    this.notas.push(n);
   }
 
   imagen(ms: number): void {
@@ -64,6 +79,7 @@ export class Medidas {
       porSegundo: 1000 / mediana(this.ciclos),
       fps: 1000 / mediana(this.pantalla),
       detectar: mediana(this.detectar),
+      detectarInicio: mediana(this.detectarInicio),
       porCarta: mediana(this.porCarta),
       primera: mediana([...this.seguras.values()]),
       pagina: mediana(this.paginas),
@@ -81,10 +97,10 @@ export class Medidas {
     return [
       `PokéTasador en vivo · ${extra}`,
       `iPhone/navegador: ${navigator.userAgent}`,
-      `Análisis: ${f(r.porSegundo, 1)}/s · pantalla ${f(r.fps)} fps · detectar ${f(r.detectar)} ms · leer ${f(r.porCarta)} ms/carta`,
+      `Análisis: ${f(r.porSegundo, 1)}/s · pantalla ${f(r.fps)} fps · detectar ${f(r.detectar)} ms (al empezar ${f(r.detectarInicio)}) · leer ${f(r.porCarta)} ms/carta`,
       `Hasta quedar segura (mediana): ${f(r.primera)} ms · página de 9+ entera: ${f(r.pagina)} ms`,
       `Máximo de cartas a la vez: ${r.maximo} · ${f(r.minutos, 1)} min de uso`,
-      `Carta correcta: ${r.carta} · Idioma correcto: ${r.idioma} · Correcta entre las 4 de «?»: ${r.dudas}`,
+      `Cartas marcadas: ${this.notas.length} · Carta correcta: ${r.carta} · Idioma correcto: ${r.idioma} · Correcta entre las 4 de «?»: ${r.dudas}`,
       ...this.notas.map((n) => [n.marca, n.estado, n.carta, n.idioma ?? '-', n.real ?? '', `s=${n.parecido.toFixed(2)}`, `m=${n.margen.toFixed(2)}`, `i=${n.confianzaIdioma.toFixed(3)}`, `${Math.round(n.anchoPx)}px`, `${n.ms === null ? '-' : Math.round(n.ms)}ms`].join(' ')),
     ].join('\n');
   }

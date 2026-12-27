@@ -67,6 +67,8 @@ export interface Seguida {
   fallosRevision: number;
   /** Se ha movido mucho de golpe: conviene comprobar que sigue siendo la misma. */
   revisar: boolean;
+  /** Lecturas hechas desde que se vio (las lecturas acumuladas en `ev` tienen tope). */
+  intentos: number;
   mini?: Float32Array;
 }
 
@@ -116,7 +118,7 @@ export class Seguidor {
     }
     // Si cambian casi todas a la vez es que se ha pasado la página: fuera los precios viejos ya.
     // Si cambia una suelta, primero se comprueba (puede ser un reflejo o un temblor).
-    if (cambiadas.length >= casadas.size / 2) for (const p of cambiadas) this.olvidar(p, t);
+    if (cambiadas.length && cambiadas.length >= casadas.size / 2) for (const p of this.pistas) this.olvidar(p, t);
     else for (const p of cambiadas) p.revisar = true;
     this.pistas.forEach((p, i) => {
       if (!casadas.has(i)) p.perdida++;
@@ -127,7 +129,7 @@ export class Seguidor {
       this.pistas.push({
         id: this.siguiente++, cuadro: d.cuadro, vista: t, nacio: t, veces: 1, perdida: 0, ev: nueva(this.cat.dim),
         estado: 'buscando', carta: null, idioma: null, candidatas: [], parecido: 0, margen: 0, confianzaIdioma: 0,
-        msHastaSegura: null, ultimaLectura: -Infinity, fallosRevision: 0, revisar: false, mini: d.mini,
+        msHastaSegura: null, ultimaLectura: -Infinity, fallosRevision: 0, revisar: false, intentos: 0, mini: d.mini,
       });
     });
   }
@@ -136,7 +138,7 @@ export class Seguidor {
   private olvidar(p: Seguida, t: number): void {
     Object.assign(p, {
       ev: nueva(this.cat.dim), estado: 'buscando', carta: null, idioma: null, candidatas: [], parecido: 0, margen: 0,
-      nacio: t, msHastaSegura: null, fallosRevision: 0, revisar: false,
+      nacio: t, msHastaSegura: null, fallosRevision: 0, revisar: false, intentos: 0,
     } satisfies Partial<Seguida>);
   }
 
@@ -172,8 +174,10 @@ export class Seguidor {
     const urgencia = (p: Seguida): number => {
       if (p.perdida > 0 || anchoDe(p.cuadro) < REGLAS.anchoMinimo) return -1;
       if (p.revisar) return 100;
-      if (p.estado === 'segura') return t - p.ultimaLectura > 700 ? 1 : -1; // repaso continuo: ¿sigue siendo esta?
+      if (p.estado === 'segura') return t - p.ultimaLectura > 2000 ? 1 : -1; // repaso: ¿sigue siendo esta? (los cambios bruscos los ve la miniatura)
       if (p.ev.lecturas < 3) return 50 - p.ev.lecturas;
+      // Tras muchos intentos se insiste con menos frecuencia, para no calentar el móvil.
+      if (p.intentos >= 12 && t - p.ultimaLectura < 900) return -1;
       return Math.min(40, (t - p.ultimaLectura) / 100);
     };
     return this.pistas
@@ -196,6 +200,7 @@ export class Seguidor {
   leer(p: Seguida, huella: Float32Array, idioma: ArrayLike<number>, t: number): void {
     const { huellas, dim } = this.cat;
     p.ultimaLectura = t;
+    p.intentos++;
     if ((p.estado === 'segura' || p.fallosRevision > 0) && p.carta !== null) {
       // Ya decidida: solo se comprueba que siga siendo la misma carta.
       if (producto(huella, huellas, p.carta * dim, dim) >= REGLAS.parecidoRevision) {
@@ -277,6 +282,11 @@ export class Seguidor {
     } else {
       p.estado = n >= 2 ? 'idioma' : 'buscando';
     }
+  }
+
+  /** ¿Queda alguna carta por decidir o comprobar? Si no, el móvil puede descansar. */
+  hayPendientes(): boolean {
+    return this.pistas.some((p) => p.revisar || p.fallosRevision > 0 || (p.estado !== 'segura' && p.intentos < 12));
   }
 
   /** Lo que se enseña: cartas vistas al menos dos veces (evita parpadeos). */

@@ -45,6 +45,10 @@ export default function LiveScreen() {
   const bordes = useRef(new Map<number, SVGPolygonElement>());
   const medidas = useRef(new Medidas());
   const enviado = useRef(0);
+  /** No mandar otro fotograma antes de este momento. */
+  const siguiente = useRef(0);
+  const firma = useRef('');
+  const ultimas = useRef<Pista[]>([]);
   const sinLienzo = useRef<HTMLCanvasElement>(undefined);
 
   const [intento, setIntento] = useState(0);
@@ -60,6 +64,12 @@ export default function LiveScreen() {
   /** Copia de la carta tocada: el panel no cambia aunque la cámara se mueva. */
   const [abierta, setAbierta] = useState<{ pista: Pista; carta: number | null; idioma: Lang | null }>();
   const [panelPrueba, setPanelPrueba] = useState(false);
+  const [aviso, setAviso] = useState('');
+  useEffect(() => {
+    if (!aviso) return;
+    const id = setTimeout(() => setAviso(''), 1800);
+    return () => clearTimeout(id);
+  }, [aviso]);
 
   useEffect(() => {
     getSetting('goodCardFrom').then((v) => v !== undefined && setUmbral(v));
@@ -87,10 +97,18 @@ export default function LiveScreen() {
       else {
         tamano.current = [data.ancho, data.alto];
         mover(moviles.current, data.pistas, data.t);
-        setPistas(data.pistas);
+        ultimas.current = data.pistas;
+        // Solo se repinta si cambia lo que se enseña: mover las etiquetas no pasa por React.
+        const f = data.pistas.map((p) => `${p.id}${p.estado}${p.carta}${p.idioma}${p.lecturas}${visible(p, tamano.current, caja.current)}`).join();
+        if (f !== firma.current) {
+          firma.current = f;
+          setPistas(data.pistas);
+        }
         medidas.current.pistas(data.pistas, performance.now());
         if (data.libre) {
           libre.current = true;
+          // Con todo reconocido basta mirar unas 5 veces por segundo: gasta menos y no se calienta.
+          siguiente.current = data.tranquilo ? enviado.current + 200 : 0;
           if (data.tiempos) medidas.current.ciclo(performance.now() - enviado.current, data.tiempos);
         }
       }
@@ -111,7 +129,7 @@ export default function LiveScreen() {
       antes = ahora;
       const v = video.current, c = caja.current;
       if (!v || !c) return;
-      if (libre.current && v.readyState >= 2 && v.videoWidth && !document.hidden) {
+      if (libre.current && ahora >= siguiente.current && v.readyState >= 2 && v.videoWidth && !document.hidden) {
         libre.current = false;
         const t = performance.now();
         enviado.current = t;
@@ -193,14 +211,15 @@ export default function LiveScreen() {
     setAbierta({ ...abierta, ...cambio });
   }
 
-  function marcar(marca: Marca, real?: Lang) {
+  function marcar(marca: Marca, real?: string) {
     if (!abierta || !indice) return;
     const p = abierta.pista;
-    medidas.current.notas.push({
-      marca, real, estado: p.estado, carta: p.carta !== null ? indice.cartas[p.carta].id : `?${p.candidatas.map((i) => indice.cartas[i].id).join('/')}`,
+    medidas.current.anotar({
+      pista: p.id, marca, real, estado: p.estado, carta: claveNota(p, indice),
       idioma: p.idioma, parecido: p.parecido, margen: p.margen, confianzaIdioma: p.confianzaIdioma, anchoPx: p.anchoPx, ms: p.msHastaSegura,
     });
     setAbierta(undefined);
+    setAviso(`Anotada. Llevas ${medidas.current.notas.length} ${medidas.current.notas.length === 1 ? 'carta' : 'cartas'}`);
   }
 
   const cartaAbierta = abierta && indice && abierta.carta !== null ? indice.cartas[abierta.carta] : undefined;
@@ -227,8 +246,9 @@ export default function LiveScreen() {
               data-idioma={r.idioma ?? undefined}
               data-estado={p.estado}
               ref={(n) => { if (n) etiquetas.current.set(p.id, n); else etiquetas.current.delete(p.id); }}
-              onClick={() => { setPanelPrueba(false); setAbierta({ pista: p, ...r }); }}
+              onClick={() => { setPanelPrueba(false); setAbierta({ pista: ultimas.current.find((x) => x.id === p.id) ?? p, ...r }); }}
             >
+              {prueba && indice && <Marcada marca={medidas.current.notaDe(p, claveNota(p, indice))?.marca} />}
               {e.texto}
               {e.reverse && <small>Reverse {e.reverse}</small>}
             </button>
@@ -268,13 +288,15 @@ export default function LiveScreen() {
           <button type="button" className="primary-button" onClick={() => window.location.reload()}>Reintentar</button>
         </div>
       )}
-      {carga.fase === 'lista' && camara === 'lista' && enPantalla.length === 0 && !abierta && !panelPrueba && (
+      {carga.fase === 'lista' && camara === 'lista' && enPantalla.length === 0 && !aviso && !abierta && !panelPrueba && (
         <p className="live-status">Apunta a tus cartas</p>
       )}
 
+      {aviso && !abierta && !panelPrueba && <p className="live-status" role="status">{aviso}</p>}
+
       {abierta && indice && (
         <Panel titulo={cartaAbierta ? 'Ficha' : '¿Cuál es?'} onCerrar={() => setAbierta(undefined)}>
-          {prueba && <Marcar pista={abierta.pista} onMarcar={marcar} />}
+          {prueba && <Marcar key={abierta.pista.id} indice={indice} pista={abierta.pista} previa={medidas.current.notaDe(abierta.pista, claveNota(abierta.pista, indice))?.marca} onMarcar={marcar} />}
           {cartaAbierta ? (
             <FichaViva indice={indice} carta={cartaAbierta} idioma={abierta.idioma} onIdioma={(idioma) => corregir({ idioma })} />
           ) : (
@@ -333,25 +355,60 @@ function PrecioCandidata({ id, idioma }: { id: string; idioma: Lang }) {
   return <span>{p === undefined ? '…' : p?.main ?? p?.reverse ? `${p.allLanguages ? '≈ ' : ''}${formatEuro(p.main ?? p.reverse)}` : 'Sin precio'}</span>;
 }
 
-function Marcar({ pista, onMarcar }: { pista: Pista; onMarcar: (m: Marca, real?: Lang) => void }) {
-  const segura = pista.estado === 'segura';
+const IDIOMAS: Record<Lang, string> = { es: 'Español', en: 'Inglés', ja: 'Japonés' };
+
+/** Anota si la app ha acertado. Una marca por carta: repetirla sustituye la anterior. */
+function Marcar({ indice, pista, previa, onMarcar }: { indice: Indice; pista: Pista; previa?: Marca; onMarcar: (m: Marca, real?: string) => void }) {
+  const [paso, setPaso] = useState<'inicio' | 'carta' | 'idioma'>('inicio');
+  const c = pista.carta !== null ? indice.cartas[pista.carta] : undefined;
+  const otras = pista.candidatas.filter((i) => i !== pista.carta);
+
+  if (!c) {
+    return (
+      <section className="live-mark">
+        <strong>Prueba: ¿tu carta es una de estas?</strong>
+        <div>
+          <button type="button" className="ok" onClick={() => onMarcar('candidata')}>Sí, está</button>
+          <button type="button" className="bad" onClick={() => onMarcar('sin-candidata')}>No está</button>
+        </div>
+      </section>
+    );
+  }
+  if (paso === 'idioma') {
+    return (
+      <section className="live-mark">
+        <strong>¿En qué idioma está tu carta?</strong>
+        <div>
+          {(['es', 'en', 'ja'] as const).filter((l) => l !== pista.idioma).map((l) => (
+            <button key={l} type="button" className="bad" onClick={() => onMarcar('idioma-mal', l)}>{IDIOMAS[l]}</button>
+          ))}
+        </div>
+      </section>
+    );
+  }
+  if (paso === 'carta') {
+    return (
+      <section className="live-mark">
+        <strong>¿Cuál es tu carta?</strong>
+        {otras.map((i) => (
+          <button key={i} type="button" className="bad" onClick={() => onMarcar('carta-mal', indice.cartas[i].id)}>
+            {nombreDe(indice.cartas[i])} · {indice.cartas[i].num}
+          </button>
+        ))}
+        <button type="button" className="bad" onClick={() => onMarcar('carta-mal', 'otra')}>Otra distinta</button>
+      </section>
+    );
+  }
   return (
     <section className="live-mark">
-      <strong>Prueba: ¿ha acertado?</strong>
+      <strong>Prueba: ¿es tu carta?</strong>
+      <p>{nombreDe(c, pista.idioma)} · {c.num}{pista.idioma && ` · ${IDIOMAS[pista.idioma]}`}</p>
       <div>
-        {pista.carta === null ? (
-          <>
-            <button type="button" className="ok" onClick={() => onMarcar('candidata')}>Está entre estas</button>
-            <button type="button" className="bad" onClick={() => onMarcar('sin-candidata')}>No está</button>
-          </>
-        ) : (
-          <>
-            <button type="button" className="ok" onClick={() => onMarcar('bien')}>{segura ? 'Todo bien' : 'Carta bien'}</button>
-            <button type="button" className="bad" onClick={() => onMarcar('carta-mal')}>Carta mal</button>
-            {segura && <button type="button" className="bad" onClick={() => onMarcar('idioma-mal')}>Idioma mal</button>}
-          </>
-        )}
+        <button type="button" className="ok" onClick={() => onMarcar('bien')}>{pista.idioma ? 'Todo bien' : 'Sí, es esta'}</button>
+        <button type="button" className="bad" onClick={() => setPaso('carta')}>Es otra carta</button>
+        {pista.idioma && <button type="button" className="bad" onClick={() => setPaso('idioma')}>Otro idioma</button>}
       </div>
+      <small className="muted">{previa ? 'Ya la habías marcado: si pulsas otra vez, se cambia.' : 'El precio no cuenta: aquí solo se mira la carta y el idioma.'}</small>
     </section>
   );
 }
@@ -369,6 +426,7 @@ function PanelPrueba({ medidas, activo, motor, real, onActivo, onMotor, onCerrar
   const r = medidas.resumen();
   const n = (v: number, d = 0, u = '') => (Number.isFinite(v) ? `${v.toFixed(d).replace('.', ',')}${u}` : '—');
   const filas: [string, string][] = [
+    ['Cartas marcadas', String(medidas.notas.length)],
     ['Cartas acertadas', r.carta],
     ['Idiomas acertados', r.idioma],
     ['En «?», la correcta entre las 4', r.dudas],
@@ -376,6 +434,7 @@ function PanelPrueba({ medidas, activo, motor, real, onActivo, onMotor, onCerrar
     ['Página de 9 o más, entera', n(r.pagina / 1000, 1, ' s')],
     ['Análisis por segundo', n(r.porSegundo, 1)],
     ['Buscar cartas / leer cada una', `${n(r.detectar)} / ${n(r.porCarta)} ms`],
+    ['Buscar cartas, al empezar', n(r.detectarInicio, 0, ' ms')],
     ['Fluidez de la pantalla', n(r.fps, 0, ' fps')],
     ['Máximo a la vez / tiempo de uso', `${r.maximo} / ${n(r.minutos, 1)} min`],
   ];
@@ -410,6 +469,16 @@ function PanelPrueba({ medidas, activo, motor, real, onActivo, onMotor, onCerrar
 }
 
 // ---------- Ayudas ----------
+
+/** Con qué nombre se apunta una carta en el informe de prueba. */
+function claveNota(p: Pista, indice: Indice): string {
+  return p.carta !== null ? indice.cartas[p.carta].id : `?${p.candidatas.map((i) => indice.cartas[i].id).join('/')}`;
+}
+
+function Marcada({ marca }: { marca?: Marca }) {
+  if (!marca) return null;
+  return <span aria-label="Ya marcada">{marca === 'bien' || marca === 'candidata' ? '✓ ' : '✗ '}</span>;
+}
 
 function etiqueta(p: Pista, r: { carta: number | null; idioma: Lang | null }, indice: Indice | undefined, umbral: number): { texto: string; reverse?: string; clase: string } {
   if (!indice) return { texto: '…', clase: 'wait' };

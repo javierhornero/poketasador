@@ -124,7 +124,7 @@ async function leer(img: Imagen, pistas: Seguida[], t: number, tiempos: Tiempos)
   pistas.forEach((p, i) => {
     const h = vh.slice(i * dim, (i + 1) * dim);
     if (vueltas[i]) {
-      if (s.mejorParecido(h) < p.parecido + 0.05) { p.ev.lecturas++; p.ultimaLectura = t; return; }
+      if (s.mejorParecido(h) < p.parecido + 0.05) { p.ev.lecturas++; p.intentos++; p.ultimaLectura = t; return; }
       p.ev = { suma: new Float32Array(dim), idiomas: [0, 0, 0], lecturas: 0 };
     }
     s.leer(p, h, vi.subarray(i * 3, i * 3 + 3), t);
@@ -147,7 +147,7 @@ async function fotograma(imagen: ImageBitmap | ImageData, t: number): Promise<vo
   const lote = Math.max(1, Math.min(6, Math.floor(PRESUPUESTO_MS / msPorCarta)));
   const pistas = s.porLeer(lote, t);
   // Las posiciones salen ya; el reconocimiento llega después, sin retrasar las etiquetas.
-  enviar({ tipo: 'pistas', pistas: s.visibles(), t, ancho, alto, tiempos: null, libre: false });
+  enviar({ tipo: 'pistas', pistas: s.visibles(), t, ancho, alto, tiempos: null, libre: false, tranquilo: false });
   if (pistas.length) {
     const a = performance.now();
     const datos = pixeles(ctx, imagen, ancho, alto);
@@ -157,7 +157,7 @@ async function fotograma(imagen: ImageBitmap | ImageData, t: number): Promise<vo
   } else {
     soltar(imagen);
   }
-  enviar({ tipo: 'pistas', pistas: s.visibles(), t, ancho, alto, tiempos, libre: true });
+  enviar({ tipo: 'pistas', pistas: s.visibles(), t, ancho, alto, tiempos, libre: true, tranquilo: !s.hayPendientes() });
 }
 
 self.onmessage = async ({ data }: MessageEvent<AlWorker>) => {
