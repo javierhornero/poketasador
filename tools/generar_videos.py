@@ -5,6 +5,7 @@ Cada vídeo (cache/videos/*.mjpeg) lleva al lado un .json con las cartas correct
 import json
 import math
 import multiprocessing as mp
+import sys
 
 import cv2
 import numpy as np
@@ -16,13 +17,17 @@ W, H, FPS, SEG = 1080, 1920, 15, 7
 # nombre: (columnas, filas, ajenas, llenado, luz difícil)
 VIDEOS = {f'pagina{i}': (3, 3, False, 1.0, i % 3 == 2) for i in range(8)}
 VIDEOS |= {'doble0': (6, 3, False, .97, False), 'doble1': (6, 3, False, .97, False), 'sola0': (1, 1, False, .8, False), 'ajenas0': (3, 3, True, 1.0, False), 'ajenas1': (3, 3, True, 1.0, False)}
+# Cartas de todas las épocas (expansiones que los modelos no han visto).
+VIDEOS |= {f'epoca{i}': (3, 3, False, 1.0, i % 3 == 2) for i in range(8)} | {'epocadoble0': (6, 3, False, .97, False)}
 
 
 def hacer(nombre):
     cv2.setNumThreads(1)
     col, fil, ajenas, llenar, dificil = VIDEOS[nombre]
     rng = np.random.default_rng(sum(map(ord, nombre)) * 77)
-    occ, ja = (c.AJENAS_OCC, c.AJENAS_JA) if ajenas else (c.INDICE_OCC, c.INDICE_JA)
+    occ, ja = (c.AJENAS_OCC, c.AJENAS_JA) if ajenas else (c.PRUEBA_OCC, c.PRUEBA_JA)
+    if nombre.startswith('epoca'):
+        occ, ja = c.RETENIDAS_OCC, c.RETENIDAS_JA
     grupos = {'es': c.cartas('es', occ), 'en': c.cartas('en', occ), 'ja': c.cartas('ja', ja)}
     idiomas = (['es', 'en', 'ja'] * (col * fil))[:col * fil]
     rng.shuffle(idiomas)
@@ -89,11 +94,12 @@ def hacer(nombre):
                 b.tofile(d / f'{nombre}.jpg')
     for n, x in enumerate(casillas):
         i, j = divmod(n, col); x['casilla'] = [j, i]
-    (d / f'{nombre}.json').write_text(json.dumps({'columnas': col, 'filas': fil, 'ajenas': ajenas, 'cartas': casillas}, ensure_ascii=False), 'utf-8')
+    (d / f'{nombre}.json').write_text(json.dumps({'columnas': col, 'filas': fil, 'ajenas': False,  # con el catálogo entero ya no hay cartas de fuera
+                                                   'cartas': casillas}, ensure_ascii=False), 'utf-8')
     return nombre
 
 
 if __name__ == '__main__':
     with mp.Pool(4) as p:
-        for n in p.imap_unordered(hacer, VIDEOS):
+        for n in p.imap_unordered(hacer, [v for v in VIDEOS if not sys.argv[1:] or v.startswith(sys.argv[1])]):
             print(n, flush=True)

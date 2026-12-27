@@ -14,6 +14,7 @@ import torch.nn.functional as F
 import comun as c
 
 PESOS = c.CACHE / 'idioma.pt'
+NUEVO = c.CACHE / 'idioma_nuevo.pt'  # solo sustituye a PESOS si mide mejor
 NOMBRES = ['ES', 'EN', 'JA']
 
 
@@ -45,9 +46,9 @@ def gris(X):
 def entrenar(pasos):
     torch.manual_seed(0)
     rng = np.random.default_rng(0)
-    X = np.load(c.CACHE / 'recortes/entreno_x.npy', mmap_mode='r'); Y = np.load(c.CACHE / 'recortes/entreno_y.npy')
+    X = np.load(c.CACHE / 'recortes/epocas_x.npy', mmap_mode='r'); Y = np.load(c.CACHE / 'recortes/epocas_y.npy')
     grupos = [np.where(Y[:, 1] == k)[0] for k in range(3)]
-    red = Idioma(True).to(memory_format=torch.channels_last)
+    red = (cargar() if PESOS.exists() else Idioma(True)).to(memory_format=torch.channels_last)  # sigue desde lo aprendido
     opt = torch.optim.AdamW(red.parameters(), 1e-3, weight_decay=.02)
     lr = torch.optim.lr_scheduler.OneCycleLR(opt, 2e-3, total_steps=pasos, pct_start=.1)
     t0, ac = time.time(), np.zeros(2)
@@ -60,7 +61,8 @@ def entrenar(pasos):
         ac += [l.item(), (s.argmax(1) == y).float().mean().item()]
         if n % 100 == 0:
             print(f'{n}/{pasos} pérdida {ac[0]/100:.3f} aciertos {ac[1]/100:.1%} {time.time()-t0:.0f}s', flush=True); ac[:] = 0
-            torch.save(red.state_dict(), PESOS)
+            torch.save(red.state_dict(), NUEVO)
+    medir(red, 'retenidas')
     medir(red)
 
 
@@ -69,12 +71,19 @@ def cargar():
 
 
 @torch.no_grad()
-def medir(red=None):
+def medir(red=None, juego='prueba'):
     red = (red or cargar()).eval()
-    X = np.load(c.CACHE / 'recortes/prueba_x.npy', mmap_mode='r'); Y = np.load(c.CACHE / 'recortes/prueba_y.npy')
+    X = np.load(c.CACHE / f'recortes/{juego}_x.npy', mmap_mode='r'); Y = np.load(c.CACHE / f'recortes/{juego}_y.npy')
     P = torch.cat([red(gris(X[i:i + 50])).softmax(1) for i in range(0, len(X), 50)]).numpy()
     y = Y[:, 1].astype(int); ok = P.argmax(1) == y; conf = P.max(1)
     print(f'>> un solo fotograma, cartas nunca vistas: {ok.mean():.2%}  (JA {ok[y==2].mean():.2%}, ES {ok[y==0].mean():.2%}, EN {ok[y==1].mean():.2%})')
+    if juego in ('global', 'retenidas'):
+        from generar_recortes import lista
+        L = lista(juego); serie = np.array([L[int(k)]['set'] for k in Y[:, 0]])
+        sg = conf > .97
+        print('   por expansión, dado por seguro (>0,97) y mal:', [(s, int(np.sum(sg & ~ok & (serie == s))), int(np.sum(serie == s))) for s in sorted(set(serie), key=lambda s: -np.sum(sg & ~ok & (serie == s)))[:15]])
+        for k, n in enumerate(NOMBRES):
+            print(f'   {n}: confunde con', {NOMBRES[j]: int(np.sum((P.argmax(1) == j) & (y == k) & sg)) for j in range(3) if j != k}, 'de', int(np.sum((y == k) & sg)), 'seguras')
     for lo, hi in ((85, 130), (130, 200), (200, 300), (300, 520)):
         z = (Y[:, 2] >= lo) & (Y[:, 2] < hi); print(f'   ancho {lo}-{hi}px: {ok[z].mean():.1%}')
     for u in (.8, .9, .95, .97, .99):
@@ -90,4 +99,4 @@ def exportar():
 
 if __name__ == '__main__':
     torch.set_num_threads(int(__import__('os').environ.get('HILOS', 8)))
-    {'entrenar': lambda: entrenar(int(sys.argv[2]) if len(sys.argv) > 2 else 1500), 'medir': medir, 'exportar': exportar}[sys.argv[1]]()
+    {'entrenar': lambda: entrenar(int(sys.argv[2]) if len(sys.argv) > 2 else 1500), 'medir': lambda: medir(None, sys.argv[2] if len(sys.argv) > 2 else 'prueba'), 'exportar': exportar}[sys.argv[1]]()

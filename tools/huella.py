@@ -48,8 +48,8 @@ def a_tensor(ims):
 
 def referencias(L):
     """Imágenes oficiales reducidas: ES (o JA) y EN de cada carta. None si falta."""
-    a = [peq(i) if (i := c.leer(c.ruta_imagen(x['lang'], x['id']))) is not None else None for x in L]
-    b = [peq(i) if x['lang'] == 'es' and (i := c.leer(c.ruta_imagen('en', x['id']))) is not None else None for x in L]
+    a = [peq(i) if (i := c.leer(c.ruta_imagen('ja' if x['lang'] == 'ja' else 'es', x['id']))) is not None else None for x in L]
+    b = [peq(i) if x['lang'] != 'ja' and (i := c.leer(c.ruta_imagen('en', x['id']))) is not None else None for x in L]
     return a, b
 
 
@@ -87,7 +87,7 @@ def entrenar(pasos):
     por = {}
     for i, y in enumerate(Y):
         por.setdefault(int(y[0]), []).append(i)
-    occ = np.array([k for k in por if L[k]['lang'] == 'es']); ja = np.array([k for k in por if L[k]['lang'] == 'ja'])
+    occ = np.array([k for k in por if L[k]['lang'] != 'ja']); ja = np.array([k for k in por if L[k]['lang'] == 'ja'])
     red = Red(True).to(memory_format=torch.channels_last)
     opt = torch.optim.AdamW([{'params': red.base.parameters()}, {'params': [*red.red.parameters(), *red.fc.parameters()]}], 1e-3, weight_decay=.02)
     lr = torch.optim.lr_scheduler.OneCycleLR(opt, [6e-4, 2e-3], total_steps=pasos, pct_start=.1)

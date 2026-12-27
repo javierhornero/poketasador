@@ -10,7 +10,7 @@ const URL_APP = process.env.URL_APP ?? 'http://localhost:4173/poketasador/';
 const DIR = join(import.meta.dirname, 'cache', 'videos');
 const SEG = Number(process.env.SEG ?? 9);
 const nombres = process.argv.slice(2).length ? process.argv.slice(2) : readdirSync(DIR).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5));
-const total = { cartas: 0, seguras: 0, cartaBien: 0, idiomaBien: 0, conCarta: 0, conCartaBien: 0, ajenas: 0, ajenasAceptadas: 0 };
+const total = { cartas: 0, seguras: 0, cartaBien: 0, idiomaBien: 0, conCarta: 0, conCartaBien: 0, ajenas: 0, ajenasAceptadas: 0, gemelas: 0, gemelasBien: 0, verdes: 0, verdesMal: 0 };
 
 for (const nombre of nombres) {
   const real = JSON.parse(readFileSync(join(DIR, `${nombre}.json`), 'utf-8'));
@@ -37,7 +37,7 @@ for (const nombre of nombres) {
   while (Date.now() - t0 < SEG * 1000) {
     L = await pag.$$eval('.live-label', (es) => es.map((e) => {
       const r = e.getBoundingClientRect();
-      return { texto: e.textContent, carta: e.dataset.carta, idioma: e.dataset.idioma, estado: e.dataset.estado, x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      return { texto: e.textContent, carta: e.dataset.carta, idioma: e.dataset.idioma, estado: e.dataset.estado, posibles: (e.dataset.posibles ?? '').split(' ').filter(Boolean), clase: e.className, x: r.x + r.width / 2, y: r.y + r.height / 2 };
     }));
     const n = L.filter((e) => e.estado === 'segura').length;
     if (n && primera === null) primera = Date.now() - t0;
@@ -59,6 +59,16 @@ for (const nombre of nombres) {
     total.cartas += real.cartas.length;
     (casan ? filas : L).forEach((e, i) => {
       const r = casan ? real.cartas[i] : real.cartas.find((x) => x.carta === e.carta);
+      if (/\bgood\b/.test(e.clase)) {
+        total.verdes++;
+        if (r?.carta !== e.carta) total.verdesMal++;
+      }
+      if (e.estado === 'reimpresion') {
+        total.gemelas++;
+        const bien = e.posibles.includes(r?.carta);
+        if (bien) total.gemelasBien++;
+        return fallos.push(`${bien ? '' : 'MAL '}${r?.carta} ${r?.idioma} → mismo dibujo en ${e.posibles.join(', ')} · ${e.texto}`);
+      }
       if (!e.carta) return fallos.push(`${r?.carta ?? '-'} ${r?.idioma ?? ''} → ${e.texto}`);
       total.conCarta++;
       if (r?.carta === e.carta) total.conCartaBien++;
@@ -86,4 +96,4 @@ for (const nombre of nombres) {
   await navegador.close();
 }
 const pc = (a, b) => (b ? `${a}/${b} = ${((100 * a) / b).toFixed(1)} %` : '—');
-console.log(`TOTAL cartas ${total.cartas} | seguras ${pc(total.seguras, total.cartas)} | carta correcta en seguras ${pc(total.cartaBien, total.seguras)} | idioma correcto en seguras ${pc(total.idiomaBien, total.cartaBien)} | carta reconocida (con o sin idioma) ${pc(total.conCartaBien, total.cartas)} | ajenas aceptadas ${pc(total.ajenasAceptadas, total.ajenas)}`);
+console.log(`TOTAL cartas ${total.cartas} | seguras ${pc(total.seguras, total.cartas)} | carta correcta en seguras ${pc(total.cartaBien, total.seguras)} | idioma correcto en seguras ${pc(total.idiomaBien, total.cartaBien)} | carta reconocida (con o sin idioma) ${pc(total.conCartaBien, total.cartas)} | mismo dibujo, con la suya entre las opciones ${pc(total.gemelasBien, total.gemelas)} | verdes equivocadas ${total.verdesMal}/${total.verdes} | ajenas aceptadas ${pc(total.ajenasAceptadas, total.ajenas)}`);

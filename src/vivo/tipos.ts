@@ -10,8 +10,10 @@ export interface CartaIndice {
   id: string;
   num: string;
   set: string;
-  /** Ruta de la imagen en TCGdex sin el idioma: "sv/sv03.5/006". */
-  img: string;
+  /** Ruta de la imagen en TCGdex sin el idioma: "sv/sv03.5/006". Falta si TCGdex no la tiene. */
+  img?: string;
+  /** Único idioma que tiene imagen, cuando no la tienen todos los de la carta. */
+  imgL?: Lang;
   es?: string;
   en?: string;
   ja?: string;
@@ -28,9 +30,10 @@ export interface Indice {
  * - buscando: aún no hay fotogramas suficientes.
  * - segura: carta e idioma decididos.
  * - idioma: carta decidida, pero no si es ES o EN.
+ * - reimpresion: dibujo reconocido, pero hay varias cartas iguales (`candidatas`).
  * - dudosa: no se sabe qué carta es (puede no estar en el índice).
  */
-export type Estado = 'buscando' | 'segura' | 'idioma' | 'dudosa';
+export type Estado = 'buscando' | 'segura' | 'idioma' | 'reimpresion' | 'dudosa';
 
 export interface Pista {
   id: number;
@@ -39,7 +42,7 @@ export interface Pista {
   /** Posición en Indice.cartas (estados «segura» e «idioma»). */
   carta: number | null;
   idioma: Lang | null;
-  /** Hasta 4 candidatas, de más a menos parecida. */
+  /** Candidatas, de más a menos parecida (con «reimpresion», todas las del mismo dibujo). */
   candidatas: number[];
   /** Medidas para el modo de prueba. */
   parecido: number;

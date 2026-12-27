@@ -15,7 +15,7 @@ def _preparar(prueba):
     global CARTAS, FONDOS
     cv2.setNumThreads(1)
     rng = np.random.default_rng(1)
-    occ, ja = (c.INDICE_OCC, c.INDICE_JA) if prueba else (c.ENTRENO_OCC, c.ENTRENO_JA)
+    occ, ja = (c.PRUEBA_OCC, c.PRUEBA_JA) if prueba else (c.ENTRENO_OCC, c.ENTRENO_JA)
     lista = c.cartas('es', occ) + c.cartas('en', occ) + c.cartas('ja', ja)
     elegidas = rng.permutation(len(lista))[:600]
     CARTAS = [cv2.resize(i, (300, 419), interpolation=cv2.INTER_AREA) for k in elegidas

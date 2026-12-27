@@ -10,21 +10,25 @@ tools\.venv\Scripts\python -m pip install torch torchvision --index-url https://
 tools\.venv\Scripts\python -m pip install -r tools\requirements.txt
 ```
 
-## Añadir expansiones al índice
+## Añadir las expansiones nuevas
 
-1. Añade sus ids de TCGdex a `INDICE_OCC` (español e inglés) o `INDICE_JA` (japonés) en `comun.py`.
-2. Descarga las imágenes que falten (se puede cortar y repetir) y regenera el índice:
+Entran solas todas las físicas que tenga TCGdex. Se puede cortar y repetir: solo se hace lo que falte.
 
 ```powershell
 tools\.venv\Scripts\python tools\descargar.py
+tools\.venv\Scripts\python tools\completar.py
 tools\.venv\Scripts\python tools\construir_indice.py
 ```
 
-No hace falta volver a entrenar nada: los modelos se entrenaron con otras expansiones. El script dice qué cartas no tienen imagen y, por tanto, no se pueden reconocer.
+- `completar.py` busca en pokemontcg.io las pocas que TCGdex no tiene (shiny vault, galerías). Solo sirven para el índice: no se entrena con ellas.
+- `emparejar.py` da a las japonesas sin imagen la huella de otra carta con la misma ilustración. Necesita la [base de datos de TCGdex](https://github.com/tcgdex/cards-database) (licencia MIT) descomprimida en `cache/tcgdex-db/`. Ejecutado solo, mide cuánto acierta.
+- `catalogo.py medir` mide los aciertos contra el catálogo entero.
+
+No hace falta volver a entrenar nada.
 
 ## Volver a entrenar los modelos (opcional, unas horas sin GPU)
 
-`descargar.py --entreno` → `generar_escenas.py` → `detector.py entrenar` → `refinador.py datos` y `entrenar` → `generar_recortes.py` → `huella.py entrenar` → `idioma.py entrenar`, y `exportar` en cada uno de los cuatro modelos. Los fondos de las escenas son fotos de [Imagenette](https://github.com/fastai/imagenette) en `cache/fondos/`.
+`descargar.py` → `generar_escenas.py` → `detector.py entrenar` → `refinador.py datos` y `entrenar` → `generar_recortes.py` → `huella.py entrenar` → `idioma.py entrenar`, y `exportar` en cada uno de los cuatro modelos. Los fondos de las escenas son fotos de [Imagenette](https://github.com/fastai/imagenette) en `cache/fondos/`.
 
 | Archivo | Qué hace |
 | --- | --- |

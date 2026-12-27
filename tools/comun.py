@@ -2,6 +2,7 @@
 import json
 import time
 from pathlib import Path
+from urllib.parse import quote
 
 import cv2
 import numpy as np
@@ -13,17 +14,25 @@ IMAGENES = CACHE / 'imagenes'
 SALIDA = RAIZ.parent / 'public' / 'reconocimiento'
 API = 'https://api.tcgdex.net/v2'
 
-# Expansiones que reconoce la app. Para añadir otra basta con ponerla aquí:
-# (id occidental ES/EN) o (id japonés).
-INDICE_OCC = ['sv03.5', 'sv03']
-INDICE_JA = ['SV2a', 'SV3']
+# La app reconoce todas las expansiones físicas de TCGdex (ver `indice_occ` e `indice_ja`).
+# Las nuevas entran solas al volver a ejecutar descargar.py y construir_indice.py.
+# Fuera: las cartas gigantes (jumbo), que repiten la ilustración de la carta normal.
+EXCLUIDAS = {'jumbo'}
 
-# Expansiones SOLO para entrenar. Nunca incluyen las del índice de la fase 1:
+# Expansiones con las que se miden los aciertos (nunca se entrena con ellas).
+PRUEBA_OCC = ['sv03.5', 'sv03']
+PRUEBA_JA = ['SV2a', 'SV3']
+
+# Expansiones enteras de cada época que no se enseñan a los modelos: miden con cartas nuevas.
+RETENIDAS_OCC = [*PRUEBA_OCC, 'sv07', 'me02', 'swsh7', 'sm5', 'xy5', 'bw4', 'hgss2', 'pl2', 'dp3', 'ex6', 'ecard1', 'neo1']
+RETENIDAS_JA = [*PRUEBA_JA, 'SV7', 'S9', 'S12']
+
+# Expansiones SOLO para entrenar. Nunca incluyen las de prueba:
 # así los aciertos se miden con cartas que los modelos no han visto.
 ENTRENO_OCC = ['sv01', 'sv02', 'sv05', 'sv06', 'swsh9', 'swsh12']
 ENTRENO_JA = ['SV1S', 'SV2D', 'SV4K', 'SV5K', 'SV6', 'S12a']
 
-# Cartas que no están ni en el índice ni en el entrenamiento: deben salir como «?».
+# Ni se entrenan ni son de prueba: se usan como cartas «de fuera» al medir.
 AJENAS_OCC = ['sv07']
 AJENAS_JA = ['SV7']
 
@@ -54,13 +63,36 @@ def cartas(idioma: str, sets: list[str]) -> list[dict]:
         f = CACHE / 'sets' / f'{idioma}_{s}.json'
         if not f.exists():
             f.parent.mkdir(parents=True, exist_ok=True)
-            r = pedir(f'{API}/{idioma}/sets/{s}')
+            r = pedir(f"{API}/{idioma}/sets/{quote(s, safe='')}")
+            if r.status_code == 404:  # expansión que no salió en ese idioma
+                continue
             r.raise_for_status()
             f.write_bytes(r.content)
         d = json.loads(f.read_text('utf-8'))
         for c in d['cards']:
             salida.append({**c, 'set': s, 'setName': d['name'], 'official': d['cardCount']['official'], 'lang': idioma})
     return salida
+
+
+def expansiones(idioma: str, renovar: bool = False) -> list[str]:
+    """Todas las expansiones físicas de un idioma (sin TCG Pocket, que es digital)."""
+    f = CACHE / 'sets' / f'_lista_{idioma}.json'
+    if renovar or not f.exists():
+        f.parent.mkdir(parents=True, exist_ok=True)
+        todas = pedir(f'{API}/{idioma}/sets').json()
+        pocket = {s['id'] for s in pedir(f'{API}/{idioma}/sets?serie=tcgp').json()}
+        f.write_text(json.dumps([s['id'] for s in todas if s['id'] not in pocket | EXCLUIDAS]), 'utf-8')
+    return json.loads(f.read_text('utf-8'))
+
+
+def indice_occ() -> list[str]:
+    es = set(expansiones('es'))
+    en = expansiones('en')
+    return en + sorted(es - set(en))
+
+
+def indice_ja() -> list[str]:
+    return expansiones('ja')
 
 
 def ruta_imagen(idioma: str, id_carta: str) -> Path:

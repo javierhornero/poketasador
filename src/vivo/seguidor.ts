@@ -5,21 +5,26 @@ import { anchoDe, centro } from './geometria';
 import type { Deteccion } from './detector';
 import type { Cuadro, Estado, Pista } from './tipos';
 
-// Umbrales de «seguro», ajustados con tools/huella.py y tools/idioma.py. La similitud no es
-// una probabilidad: en las pruebas simuladas, el 99 % de las cartas del índice pasan de 0,84
-// y el 99 % de las de otras expansiones no llegan a 0,77 ni a 0,07 de margen.
+// Umbrales de «seguro», medidos con tools/catalogo.py contra el catálogo entero. La similitud no
+// es una probabilidad: en las pruebas simuladas el 99 % de las cartas pasan de 0,84, y con estos
+// umbrales una carta que no está en el catálogo se confunde con otro dibujo el 0,6 % de las veces
+// (1,6 % en japonesas).
 export const REGLAS = {
   /** Parecido mínimo con la carta y distancia mínima a la segunda candidata. */
-  parecido: 0.8,
+  parecido: 0.82,
   margen: 0.07,
   /** Foto peor pero sin rival cercano. */
-  parecidoFlojo: 0.7,
+  parecidoFlojo: 0.74,
   margenAmplio: 0.13,
   /** Con parecido y margen así de claros basta un fotograma. */
   parecidoClaro: 0.87,
   margenClaro: 0.15,
   /** Confianza mínima para dar un idioma por seguro. */
-  idioma: 0.97,
+  idioma: 0.95,
+  /** Dos cartas del catálogo así de parecidas llevan el mismo dibujo (reimpresiones). */
+  gemela: 0.91,
+  /** Distancia mínima entre reimpresiones para quedarse con una. */
+  margenGemela: 0.03,
   /** Cartas más estrechas que esto (px de vídeo) no se intentan leer. */
   anchoMinimo: 70,
   /** Por debajo de este parecido con su carta, una pista ya segura se pone en duda. */
@@ -71,6 +76,9 @@ export interface Seguida {
   intentos: number;
   mini?: Float32Array;
 }
+
+/** Cuántas candidatas se guardan al buscar (tiene que caber un grupo de reimpresiones). */
+const CANDIDATAS = 12;
 
 const nueva = (dim: number): Evidencia => ({ suma: new Float32Array(dim), idiomas: [0, 0, 0], lecturas: 0 });
 
@@ -248,15 +256,19 @@ export class Seguidor {
     for (let i = 0; i < japonesa.length; i++) {
       if ((soloJa && !japonesa[i]) || (soloOcc && japonesa[i])) continue;
       const s = producto(p.ev.suma, huellas, i * dim, dim) / z;
-      if (orden.length < 4 || s > orden[3].s) {
+      if (orden.length < CANDIDATAS || s > orden[CANDIDATAS - 1].s) {
         orden.push({ i, s });
         orden.sort((a, b) => b.s - a.s);
-        if (orden.length > 4) orden.pop();
+        if (orden.length > CANDIDATAS) orden.pop();
       }
     }
-    p.candidatas = orden.map((o) => o.i);
-    p.parecido = orden[0]?.s ?? 0;
-    p.margen = p.parecido - (orden[1]?.s ?? 0);
+    // Las reimpresiones comparten dibujo: no compiten con la primera al decidir QUÉ dibujo es.
+    const fila = orden[0].i * dim, primera = huellas.subarray(fila, fila + dim);
+    const gemelas = orden.filter((o, k) => k === 0 || producto(primera, huellas, o.i * dim, dim) > REGLAS.gemela);
+    const rival = orden.find((o) => !gemelas.includes(o)) ?? orden[orden.length - 1];
+    p.candidatas = orden.slice(0, 4).map((o) => o.i);
+    p.parecido = orden[0].s;
+    p.margen = p.parecido - rival.s;
 
     const claro = p.parecido >= REGLAS.parecidoClaro && p.margen >= REGLAS.margenClaro;
     const bien = n >= 2 && ((p.parecido >= REGLAS.parecido && p.margen >= REGLAS.margen) || (p.parecido >= REGLAS.parecidoFlojo && p.margen >= REGLAS.margenAmplio));
@@ -265,6 +277,15 @@ export class Seguidor {
       p.carta = null;
       p.idioma = null;
       p.estado = n >= 3 ? 'dudosa' : 'buscando';
+      return;
+    }
+    if (gemelas.length > 1 && gemelas[0].s - gemelas[1].s < REGLAS.margenGemela) {
+      // Se sabe el dibujo, pero no de qué edición: se ofrecen todas sin elegir ninguna.
+      p.candidatas = gemelas.map((o) => o.i);
+      p.carta = null;
+      p.idioma = soloJa ? 'ja' : null;
+      p.confianzaIdioma = Math.max(es, en, ja);
+      p.estado = n >= 2 ? 'reimpresion' : 'buscando';
       return;
     }
     p.carta = orden[0].i;

@@ -19,7 +19,7 @@ def huellas(red, ims, m, d):
 
 def datos(n=360):
     rng = np.random.default_rng(5)
-    occ, ja = c.cartas('es', c.INDICE_OCC), c.cartas('ja', c.INDICE_JA)
+    occ, ja = c.cartas('es', c.PRUEBA_OCC), c.cartas('ja', c.PRUEBA_JA)
     lee = lambda x: c.leer(c.ruta_imagen(x['lang'], x['id']))
     refs = [cv2.resize(lee(x), (W, H), interpolation=cv2.INTER_AREA) for x in occ + ja]
     q, y, a = [], [], []

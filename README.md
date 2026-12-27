@@ -6,12 +6,14 @@ PWA personal para iPhone que identifica cartas Pokémon con una foto y muestra s
 
 La especificación completa está en [SPEC.md](SPEC.md).
 
-## Modo en vivo (fase 1, de prueba)
+## Modo en vivo
 
 Al pulsar **En vivo** y apuntar con la cámara sale el precio encima de todas las cartas a la vez, sin hacer fotos. El iPhone las reconoce él solo; internet solo se usa para descargar las huellas (una vez) y los precios.
 
-- De momento reconoce **151** y **Llamas Obsidianas** en español, inglés y japonés. Las demás salen como `?`.
-- El idioma se detecta en cada carta. Si no está claro sale `¿ES/EN?`: acércate o elígelo tocando.
+- **Buscar cartas de valor:** las que llegan al precio mínimo salen grandes y en verde; las baratas, pequeñas y apagadas. El botón **Desde 20 €** cambia el mínimo con un toque.
+- Reconoce unas 28.700 cartas: el 97 % de las españolas e inglesas de TCGdex y el 60 % de las japonesas. No puede reconocer las que no tienen ninguna imagen disponible.
+- El idioma se detecta en cada carta. Si no está claro entre español e inglés, sale `ES/EN` con el precio común.
+- Si el mismo dibujo se ha impreso en varias expansiones, sale un rango de precios en ámbar o apagado. Al tocarla se elige la edición por el número.
 - `≈` indica un precio provisional de Cardmarket para todos los idiomas juntos. El japonés es el suyo propio.
 - **Prueba** (arriba a la derecha) permite marcar aciertos, ver la velocidad y copiar un informe.
 

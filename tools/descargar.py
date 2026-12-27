@@ -1,9 +1,7 @@
 """Descarga las imágenes de TCGdex. Se puede cortar y repetir: no baja lo que ya está.
 
-  python descargar.py            solo las expansiones del índice
-  python descargar.py --entreno  también las de entrenamiento y las ajenas
+  python descargar.py
 """
-import sys
 from concurrent.futures import ThreadPoolExecutor
 
 import comun as c
@@ -26,16 +24,14 @@ def bajar(carta: dict) -> str:
 
 
 def main() -> None:
-    occ, ja = list(c.INDICE_OCC), list(c.INDICE_JA)
-    if '--entreno' in sys.argv:
-        occ += c.ENTRENO_OCC + c.AJENAS_OCC
-        ja += c.ENTRENO_JA + c.AJENAS_JA
-    lista = [x for l in ('es', 'en') for x in c.cartas(l, occ)] + c.cartas('ja', ja)
+    for l in ('es', 'en', 'ja'):
+        c.expansiones(l, renovar=True)
+    lista = [x for l in ('es', 'en') for x in c.cartas(l, c.indice_occ())] + c.cartas('ja', c.indice_ja())
     cuenta: dict[str, int] = {}
     with ThreadPoolExecutor(6) as pool:
         for n, r in enumerate(pool.map(bajar, lista), 1):
             cuenta[r] = cuenta.get(r, 0) + 1
-            if n % 250 == 0 or n == len(lista):
+            if n % 2000 == 0 or n == len(lista):
                 print(f'{n}/{len(lista)} {cuenta}', flush=True)
 
 

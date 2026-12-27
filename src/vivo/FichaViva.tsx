@@ -10,8 +10,18 @@ import { precio } from '../lib/prices';
 import { LANGS, type Lang } from '../lib/tcgdex';
 import type { CartaIndice, Indice } from './tipos';
 
-export function urlImagen(c: CartaIndice, idioma?: Lang | null): string {
-  return `https://assets.tcgdex.net/${c.ja !== undefined ? 'ja' : (idioma ?? 'es')}/${c.img}`;
+/**
+ * Idioma con el que TCGdex conoce la carta. Hay cartas españolas que solo tiene en inglés:
+ * comparten producto (y precio) en Cardmarket, así que se consulta la ficha inglesa.
+ */
+export function idiomaFicha(c: CartaIndice, idioma?: Lang | null): Lang {
+  if (c.ja !== undefined) return 'ja';
+  if (idioma && c[idioma] !== undefined) return idioma;
+  return c.es !== undefined ? 'es' : 'en';
+}
+
+export function urlImagen(c: CartaIndice, idioma?: Lang | null): string | undefined {
+  return c.img && `https://assets.tcgdex.net/${c.imgL ?? idiomaFicha(c, idioma)}/${c.img}`;
 }
 
 export function nombreDe(c: CartaIndice, idioma?: Lang | null): string {
@@ -55,10 +65,12 @@ interface Props {
 }
 
 export function FichaViva({ indice, carta, idioma, onIdioma }: Props) {
-  const p = usePrecio(carta.id, idioma);
-  const { card } = useCard(idioma ?? 'es', carta.id, !idioma);
+  const enFicha = idiomaFicha(carta, idioma);
+  const p = usePrecio(carta.id, enFicha);
+  const { card } = useCard(enFicha, carta.id);
   const ebayDomain = useEbayDomain();
-  const opciones = LANGS.filter((l) => carta[l.id] !== undefined);
+  // Las occidentales existen en los dos idiomas aunque TCGdex solo tenga uno.
+  const opciones = LANGS.filter((l) => (l.id === 'ja') === (carta.ja !== undefined));
 
   return (
     <article className="live-card">
@@ -82,7 +94,7 @@ export function FichaViva({ indice, carta, idioma, onIdioma }: Props) {
         </div>
       </div>
       {!idioma && <p className="live-warning">No está claro si es española o inglesa. Elige el idioma.</p>}
-      {idioma && <Precio p={p} />}
+      <Precio p={p} />
       {card && <LinkButtons card={card} graded={false} ebayDomain={ebayDomain} />}
     </article>
   );

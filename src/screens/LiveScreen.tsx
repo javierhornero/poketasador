@@ -6,7 +6,7 @@ import { getSetting, setSetting, type StoredPrice } from '../lib/db';
 import { formatEuro } from '../lib/format';
 import { cargarPrecios, precio, precioGuardado, reverseDistinta } from '../lib/prices';
 import type { Lang } from '../lib/tcgdex';
-import { expansionDe, FichaViva, nombreDe, Panel, urlImagen } from '../vivo/FichaViva';
+import { expansionDe, FichaViva, idiomaFicha, nombreDe, Panel, urlImagen } from '../vivo/FichaViva';
 import { anchoDe, centro } from '../vivo/geometria';
 import { Medidas, type Marca } from '../vivo/medidas';
 import type { AlWorker, Cuadro, DelWorker, Indice, Motor, Pista } from '../vivo/tipos';
@@ -155,8 +155,12 @@ export default function LiveScreen() {
         const [x, y] = centro(m.ahora);
         const e = etiquetas.current.get(k);
         if (e) {
-          e.style.transform = `translate(${x * z + ox}px, ${y * z + oy}px) translate(-50%, -50%)`;
-          e.style.fontSize = `${Math.max(11, Math.min(22, anchoDe(m.ahora) * z * 0.15))}px`;
+          // Las destacadas no se salen de la pantalla aunque la carta esté en el borde.
+          const m2 = /good|maybe/.test(e.className) ? e.offsetWidth / 2 + 6 : 0;
+          const ex = m2 && x * z + ox > 0 && x * z + ox < W ? Math.max(m2, Math.min(W - m2, x * z + ox)) : x * z + ox;
+          e.style.transform = `translate(${ex}px, ${y * z + oy}px) translate(-50%, -50%)`;
+          const f = `${Math.round(Math.max(11, Math.min(22, anchoDe(m.ahora) * z * 0.15)) * 2) / 2}px`;
+          if (e.style.getPropertyValue('--f') !== f) e.style.setProperty('--f', f);
         }
         bordes.current.get(k)?.setAttribute('points', m.ahora.map(([a, b]) => `${a * z + ox},${b * z + oy}`).join(' '));
       }
@@ -187,7 +191,10 @@ export default function LiveScreen() {
   }, [correcciones]);
 
   // ---------- Precios de lo que se ve (en segundo plano) ----------
-  const claves = pistas.map((p) => { const r = resolver(p); return r.carta !== null && r.idioma ? `${r.idioma}|${r.carta}` : ''; }).filter(Boolean).sort().join(',');
+  const claves = !indice ? '' : [...new Set(pistas.flatMap((p) => {
+    const r = resolver(p);
+    return posibles(p, r).map((i) => `${idiomaFicha(indice.cartas[i], r.idioma)}|${i}`);
+  }))].sort().join(',');
   useEffect(() => {
     if (!indice || !claves) return;
     let vivo = true;
@@ -203,6 +210,14 @@ export default function LiveScreen() {
   }, [indice, claves]);
 
   const enPantalla = pistas.filter((p) => visible(p, tamano.current, caja.current));
+  const chollos = enPantalla.filter((p) => /good|maybe/.test(etiqueta(p, resolver(p), indice, umbral).clase)).length;
+
+  /** Un toque sube el precio mínimo; al llegar al último vuelve al primero. */
+  function cambiarMinimo() {
+    const v = MINIMOS.find((m) => m > umbral) ?? MINIMOS[0];
+    setUmbral(v);
+    setSetting('goodCardFrom', v);
+  }
 
   function corregir(cambio: { carta?: number; idioma?: Lang }) {
     if (!abierta) return;
@@ -245,6 +260,7 @@ export default function LiveScreen() {
               data-carta={r.carta !== null ? indice?.cartas[r.carta].id : undefined}
               data-idioma={r.idioma ?? undefined}
               data-estado={p.estado}
+              data-posibles={indice && posibles(p, r).map((i) => indice.cartas[i].id).join(' ')}
               ref={(n) => { if (n) etiquetas.current.set(p.id, n); else etiquetas.current.delete(p.id); }}
               onClick={() => { setPanelPrueba(false); setAbierta({ pista: ultimas.current.find((x) => x.id === p.id) ?? p, ...r }); }}
             >
@@ -258,9 +274,15 @@ export default function LiveScreen() {
 
       <header className="live-top">
         <button type="button" className="live-chip" onClick={() => navigate('/')} aria-label="Volver">‹ Volver</button>
-        <span className="live-chip">{enPantalla.length} {enPantalla.length === 1 ? 'carta' : 'cartas'}</span>
+        <span className="live-chip">{enPantalla.length} {enPantalla.length === 1 ? 'carta' : 'cartas'}{chollos > 0 && <b>&nbsp;· {chollos} {chollos === 1 ? 'buena' : 'buenas'}</b>}</span>
         <button type="button" className={`live-chip ${prueba ? 'active' : ''}`} onClick={() => { setAbierta(undefined); setPanelPrueba((x) => !x); }}>Prueba</button>
       </header>
+
+      {carga.fase === 'lista' && !abierta && !panelPrueba && (
+        <button type="button" className="live-min" onClick={cambiarMinimo} aria-label={`Destacar cartas desde ${umbral} euros. Tocar para cambiar`}>
+          Desde <strong>{umbral} €</strong>
+        </button>
+      )}
 
       {(camara === 'denegada' || camara === 'no-disponible') && (
         <div className="live-message">
@@ -295,12 +317,12 @@ export default function LiveScreen() {
       {aviso && !abierta && !panelPrueba && <p className="live-status" role="status">{aviso}</p>}
 
       {abierta && indice && (
-        <Panel titulo={cartaAbierta ? 'Ficha' : '¿Cuál es?'} onCerrar={() => setAbierta(undefined)}>
+        <Panel titulo={cartaAbierta ? 'Ficha' : abierta.pista.estado === 'reimpresion' ? 'Mismo dibujo, varias ediciones' : '¿Cuál es?'} onCerrar={() => setAbierta(undefined)}>
           {prueba && <Marcar key={abierta.pista.id} indice={indice} pista={abierta.pista} previa={medidas.current.notaDe(abierta.pista, claveNota(abierta.pista, indice))?.marca} onMarcar={marcar} />}
           {cartaAbierta ? (
             <FichaViva indice={indice} carta={cartaAbierta} idioma={abierta.idioma} onIdioma={(idioma) => corregir({ idioma })} />
           ) : (
-            <Candidatas indice={indice} ids={abierta.pista.candidatas} onElegir={(carta) => corregir({ carta, idioma: indice.cartas[carta].ja !== undefined ? 'ja' : undefined })} />
+            <Candidatas indice={indice} ids={abierta.pista.candidatas} gemelas={abierta.pista.estado === 'reimpresion'} onElegir={(carta) => corregir({ carta, idioma: indice.cartas[carta].ja !== undefined ? 'ja' : undefined })} />
           )}
         </Panel>
       )}
@@ -321,11 +343,11 @@ export default function LiveScreen() {
 
 // ---------- Piezas ----------
 
-function Candidatas({ indice, ids, onElegir }: { indice: Indice; ids: number[]; onElegir: (carta: number) => void }) {
+function Candidatas({ indice, ids, gemelas, onElegir }: { indice: Indice; ids: number[]; gemelas: boolean; onElegir: (carta: number) => void }) {
   if (!ids.length) return <p className="muted">Todavía no se ha podido leer. Acércate un poco o evita los reflejos.</p>;
   return (
     <>
-      <p className="muted">En esta prueba solo están 151 y Llamas Obsidianas. Si es de otra expansión, no saldrá aquí.</p>
+      <p className="muted">{gemelas ? 'Mira el número impreso abajo en tu carta y toca la que coincida.' : 'Toca la tuya. Si no está, acércate un poco o evita los reflejos.'}</p>
       <ul className="candidate-grid">
         {ids.map((i) => {
           const c = indice.cartas[i];
@@ -335,7 +357,7 @@ function Candidatas({ indice, ids, onElegir }: { indice: Indice; ids: number[]; 
                 <CardImage image={urlImagen(c)} quality="low" name={nombreDe(c)} number={c.num} />
                 <strong>{nombreDe(c)}</strong>
                 <span className="muted">{expansionDe(indice, c)} · {c.num}</span>
-                <PrecioCandidata id={c.id} idioma={c.ja !== undefined ? 'ja' : 'es'} />
+                <PrecioCandidata id={c.id} idioma={idiomaFicha(c)} />
               </button>
             </li>
           );
@@ -480,18 +502,42 @@ function Marcada({ marca }: { marca?: Marca }) {
   return <span aria-label="Ya marcada">{marca === 'bien' || marca === 'candidata' ? '✓ ' : '✗ '}</span>;
 }
 
+/** Precios mínimos que se recorren tocando el botón de abajo. */
+const MINIMOS = [5, 10, 20, 50, 100];
+
+/** Cartas que puede ser: una si está decidida, o todas las del mismo dibujo. */
+function posibles(p: Pista, r: { carta: number | null }): number[] {
+  if (r.carta !== null) return [r.carta];
+  return p.estado === 'reimpresion' ? p.candidatas : [];
+}
+
+/**
+ * Qué se escribe encima de una carta. En verde («good») solo si carta y precio están claros;
+ * «maybe» = puede valer la pena, pero hay que mirarla; «cheap» = por debajo del mínimo.
+ */
 function etiqueta(p: Pista, r: { carta: number | null; idioma: Lang | null }, indice: Indice | undefined, umbral: number): { texto: string; reverse?: string; clase: string } {
   if (!indice) return { texto: '…', clase: 'wait' };
-  if (r.carta === null) return p.estado === 'buscando' ? { texto: '…', clase: 'wait' } : { texto: '?', clase: 'doubt' };
-  if (!r.idioma) return { texto: '¿ES/EN?', clase: 'doubt' };
-  const L = r.idioma.toUpperCase();
-  const v = precioGuardado(indice.cartas[r.carta].id, r.idioma);
-  if (!v) return { texto: `${L} …`, clase: 'price' };
-  const base = v.main ?? v.reverse;
-  if (base === null) return { texto: `${L} sin precio`, clase: 'price' };
+  const ids = posibles(p, r);
+  if (!ids.length) return p.estado === 'buscando' ? { texto: '…', clase: 'wait' } : { texto: '?', clase: 'doubt' };
+  const L = r.idioma?.toUpperCase() ?? 'ES/EN';
+  const precios = ids.map((i) => precioGuardado(indice.cartas[i].id, idiomaFicha(indice.cartas[i], r.idioma)));
+  if (precios.some((v) => !v)) return { texto: `${L} …`, clase: 'price' };
+  const vistos = precios.filter((v) => v !== undefined);
+  const bases = vistos.map((v) => v.main ?? v.reverse).filter((v) => v !== null);
+  if (!bases.length) return { texto: `${L} sin precio`, clase: 'cheap' };
+  const min = Math.min(...bases), max = Math.max(...bases);
   // ≈ : precio de todos los idiomas juntos, no el de este idioma (provisional, fase 1).
-  const texto = `${L} ${v.allLanguages ? '≈ ' : ''}${formatEuro(base)}`;
-  return { texto, reverse: reverseDistinta(v) ? formatEuro(v.reverse) : undefined, clase: base >= umbral ? 'price good' : 'price' };
+  const aprox = vistos.some((v) => v.allLanguages) ? '≈ ' : '';
+  if (ids.length > 1) {
+    // Mismo dibujo en varias ediciones: el precio depende de cuál sea, así que se da el rango.
+    const falta = bases.length < ids.length; // alguna sin precio: podría valer más
+    const texto = max - min < 0.5 ? `${L} ${aprox}${formatEuro(max)}` : `${L} ${aprox}${formatEuro(min)} – ${formatEuro(max)}`;
+    return { texto: falta ? `${texto} ?` : texto, clase: max >= umbral ? 'maybe' : falta ? 'doubt' : 'cheap' };
+  }
+  const v = vistos[0];
+  const reverse = reverseDistinta(v) ? formatEuro(v.reverse) : undefined;
+  const clase = max >= umbral ? (r.idioma ? 'good' : 'maybe') : (v.reverse ?? 0) >= umbral ? 'maybe' : 'cheap';
+  return { texto: `${L} ${aprox}${formatEuro(max)}`, reverse, clase };
 }
 
 function visible(p: Pista, [an, al]: [number, number], c: HTMLDivElement | null): boolean {
